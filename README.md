@@ -1,42 +1,98 @@
 # Miau Crochê
 
-Aplicativo Android em Flutter para acompanhar projetos de crochê, contar pontos e carreiras, registrar tempo de trabalho e organizar receitas.
+Aplicativo Android desenvolvido em Flutter para organizar projetos de crochê, acompanhar receitas, contar pontos e carreiras e registrar o tempo dedicado a cada peça.
 
-## Funcionalidades planejadas
+## Funcionalidades
 
-- Contador de pontos e carreiras com incremento, decremento e reinício.
-- Cronômetro por projeto.
-- Projetos com progresso e observações.
-- Biblioteca de receitas com materiais e instruções.
-- Persistência local, sem exigir conexão com a internet.
-- Exportação e importação de dados em uma etapa posterior.
+### Projetos e receitas
+- Criar, editar, consultar e excluir projetos.
+- Registrar status, datas, observações, imagens, quantidade de fio e informações de tensão/amostra.
+- Pesquisar projetos e filtrar por status.
+- Manter uma biblioteca de receitas com materiais, instruções e favoritos.
+- Pesquisar receitas e associá-las aos projetos.
 
-## Backup, exportação e importação
+### Contadores
+- Contadores independentes por projeto para pontos e carreiras.
+- Incrementar, decrementar e desfazer a última alteração.
+- Impedir valores negativos e reiniciar contadores.
+- Definir metas e acompanhar o progresso.
 
-O menu de backup (ícone na barra superior) permite exportar e importar um arquivo JSON sem conexão com servidor.
+### Cronômetro, histórico e estatísticas
+- Iniciar, pausar, retomar e finalizar sessões por projeto.
+- Recuperar uma sessão ativa após fechar e reabrir o aplicativo.
+- Consultar o histórico cronológico de sessões.
+- Acompanhar tempo total e quantidade de sessões por projeto, além de estatísticas gerais.
 
-- O arquivo usa o identificador `miau-croche-backup` e a versão de formato `1`.
-- Inclui projetos, receitas, contadores, sessões, totais legados e imagens locais encontradas no armazenamento do aplicativo.
-- Referências de imagens por URL são preservadas como texto; o conteúdo remoto não é baixado.
-- A seção `preferences` é reservada para preferências futuras. A versão atual não possui preferências persistentes adicionais.
-- Na importação, a prévia mostra os registros e imagens. É possível mesclar por identificador (os registros do backup atualizam conflitos) ou substituir os dados atuais.
-- O arquivo é validado integralmente antes da gravação. Formato, versão, estrutura, números e imagens inválidos são rejeitados.
-- A versão atual aceita apenas backups de formato 1. Versões futuras deverão adicionar uma migração explícita antes de serem aceitas; arquivos desconhecidos nunca devem ser importados automaticamente.
+### Backup offline
+- Exportar e importar os dados em arquivo JSON, sem depender de servidor.
+- Incluir projetos, receitas, contadores, sessões e imagens locais disponíveis.
+- Pré-visualizar o conteúdo antes da importação.
+- Mesclar registros por identificador ou substituir os dados atuais.
+- Validar formato, versão, estrutura, campos numéricos e imagens antes de restaurar.
+
+O backup usa o identificador `miau-croche-backup` e a versão de formato `1`. Imagens referenciadas por URL são preservadas como referências; o conteúdo remoto não é baixado. A versão atual aceita apenas o formato 1. Versões futuras precisarão de migração explícita; arquivos desconhecidos não devem ser importados automaticamente.
 
 A importação restaura os dados persistidos no aplicativo. Como a persistência usa várias chaves locais, a rotina também tenta restaurar o estado anterior caso uma gravação falhe.
 
-## Desenvolvimento
+## Requisitos
 
-Requer Flutter stable e Dart compatível com o SDK declarado em `pubspec.yaml`.
+- Flutter stable com Dart compatível com a restrição declarada em `pubspec.yaml` (`>=3.10.0 <4.0.0`).
+- Android SDK para executar ou compilar o aplicativo localmente.
+- Para o pipeline Android do GitHub Actions: Java 21 e Gradle 9.5.0. O workflow prepara o Gradle Wrapper antes do build.
+
+Identidade Android:
+- Nome: **Miau Crochê**
+- Application ID / namespace: `com.clara.miaucroche`
+
+O Miau Crochê é um projeto independente. Não compartilha banco de dados, identificador Android, chave de assinatura ou pipeline de publicação com o Miau Remédios.
+
+## Desenvolvimento e testes
+
+Na raiz do projeto:
 
 ```bash
 flutter pub get
+dart format .
 flutter analyze
 flutter test
 flutter run
 ```
 
-O Miau Crochê é um projeto independente. Não compartilha banco de dados, identificador Android, chaves de assinatura ou pipeline de publicação com o Miau Remédios.
+Para verificar a formatação sem alterar arquivos:
+
+```bash
+dart format --set-exit-if-changed .
+```
+
+O CI executa instalação de dependências, formatação, análise estática e testes automatizados. O workflow de qualidade está em `.github/workflows/quality-checks.yml`.
+
+## APK e GitHub Actions
+
+O workflow `.github/workflows/build-apk.yml` gera o APK release e seu checksum SHA-256.
+
+- Em pull requests para `main`, o APK é compilado com assinatura debug, apenas para validar o build. O artefato fica disponível no GitHub Actions por 30 dias.
+- Em pushes para `main`, tags `v*` e execuções manuais, o workflow exige os segredos da assinatura estável, compila o APK assinado e publica o artefato.
+- Ao enviar uma tag como `v1.0.0`, o workflow também cria uma GitHub Release com o APK e o arquivo `.sha256`.
+- O APK de pull request serve para testes e não deve ser distribuído como atualização da instalação assinada para publicação.
+
+Para consultar ou baixar os artefatos, acesse a aba **Actions** do repositório e abra a execução correspondente.
+
+## Assinatura Android
+
+Todos os APKs distribuídos devem usar o mesmo keystore dedicado do Miau Crochê. Não gere outra chave para uma atualização: o Android só permite atualizar uma instalação existente quando o identificador do pacote e o certificado de assinatura são compatíveis.
+
+O repositório não deve conter o keystore, senhas ou conteúdo Base64. Configure estes GitHub Actions repository secrets em **Settings → Secrets and variables → Actions**:
+
+- `ANDROID_KEYSTORE_BASE64`: conteúdo Base64 do arquivo `miau-croche-upload.jks`.
+- `ANDROID_KEYSTORE_PASSWORD`: senha do keystore.
+- `ANDROID_KEY_ALIAS`: alias da chave ( `miau-croche` ).
+- `ANDROID_KEY_PASSWORD`: senha da chave.
+
+O pacote de assinatura fornecido para este projeto contém o keystore e as instruções para configurar os segredos. Guarde uma cópia segura e offline do arquivo original e das credenciais. Nunca envie esses arquivos ao Git ou a issues/PRs.
+
+Os builds de pull request usam assinatura debug e não precisam dos segredos. Os builds de distribuição falham se algum segredo estiver ausente; não publicam silenciosamente um APK com outro certificado.
+
+Para publicação na Google Play, configure o Play App Signing e registre esta chave como chave de upload. Mantenha a chave de upload original protegida e com backup.
 
 ## Organização do código
 
@@ -45,24 +101,6 @@ O Miau Crochê é um projeto independente. Não compartilha banco de dados, iden
 - `lib/core`: tema e recursos compartilhados.
 - `lib/presentation`: estado, navegação, telas e componentes de interface.
 
-## Android release signing
+## Próximas etapas
 
-Every distributed APK must use the same dedicated Miau Crochê keystore. Never regenerate this key for an update: Android only accepts an in-place update when the package ID and signing certificate match. This key is separate from any other app's key.
-
-Create the keystore once on a trusted machine and keep a secure offline backup:
-
-```bash
-keytool -genkeypair -v -keystore miau-croche-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias miau-croche
-base64 -w 0 miau-croche-upload.jks
-```
-
-Add the resulting Base64 string and the passwords/alias as GitHub Actions repository secrets:
-
-- `ANDROID_KEYSTORE_BASE64`
-- `ANDROID_KEYSTORE_PASSWORD`
-- `ANDROID_KEY_ALIAS`
-- `ANDROID_KEY_PASSWORD`
-
-Do not commit the keystore, passwords, or generated Base64 string. Keep the original keystore in a secure backup location. Pull request builds use a temporary debug signature only for CI validation; APKs produced from the main branch or version tags require the stable secrets and use the permanent release certificate. A missing secret must fail the distribution build rather than silently publish an APK with a different signature.
-
-For Google Play, configure Play App Signing and register this key as the upload key. Google Play then manages the app-signing key used for Play-distributed installs. Keep the upload key unchanged and backed up.
+A atualização interna pelo GitHub Releases e as notificações com som estão especificadas na issue [#13](https://github.com/claralimasilva/miau-croche/issues/13), mas ainda não foram implementadas. O aplicativo atualmente mantém os dados localmente; backup/exportação permite transferi-los manualmente entre dispositivos.
