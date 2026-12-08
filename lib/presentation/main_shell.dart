@@ -44,7 +44,34 @@ class _MainShellState extends State<MainShell> {
     _state = CrochetAppState(widget.repository)..addListener(_refresh);
     _state.load();
     unawaited(AppNotifications.initialize());
-    unawaited(AppUpdater().checkSilently());
+    unawaited(_checkForUpdates());
+  }
+
+  Future<void> _checkForUpdates() async {
+    final update = await AppUpdater().checkSilently();
+    if (!mounted || update == null) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Atualização ${update.version} disponível'),
+        content: Text(update.notes.isEmpty
+            ? 'Uma nova versão do Miau Crochê está pronta para baixar.'
+            : update.notes),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Depois'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              unawaited(_openSettings());
+            },
+            child: const Text('Ver atualização'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _refresh() {
