@@ -1,0 +1,79 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:miau_croche/data/crochet_repository.dart';
+import 'package:miau_croche/domain/models.dart';
+
+void main() {
+  group('WorkSession', () {
+    final start = DateTime.utc(2026, 12, 8, 10);
+
+    test('counts running time and excludes paused intervals', () {
+      final running = WorkSession(
+        id: 'session-1',
+        projectId: 'project-1',
+        startedAt: start,
+        resumedAt: start,
+      );
+
+      final paused = running.pause(start.add(const Duration(seconds: 35)));
+      expect(paused.elapsedSecondsAt(start.add(const Duration(minutes: 1))), 35);
+      expect(paused.isPaused, isTrue);
+
+      final resumed = paused.resume(start.add(const Duration(minutes: 2)));
+      expect(resumed.elapsedSecondsAt(start.add(const Duration(minutes: 2, seconds: 10))), 45);
+
+      final finished = resumed.finish(start.add(const Duration(minutes: 2, seconds: 20)));
+      expect(finished.elapsedSecondsAt(start.add(const Duration(minutes: 5))), 55);
+      expect(finished.endedAt, start.add(const Duration(minutes: 2, seconds: 20)));
+      expect(finished.isRunning, isFalse);
+    });
+
+    test('does not add time after a session has ended', () {
+      final session = WorkSession(
+        id: 'session-2',
+        startedAt: start,
+        resumedAt: start,
+      ).finish(start.add(const Duration(seconds: 12)));
+
+      expect(session.elapsedSecondsAt(start.add(const Duration(hours: 1))), 12);
+    });
+  });
+
+  group('session persistence', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    test('persists running, paused and completed session fields', () async {
+      final repository = LocalCrochetRepository();
+      final now = DateTime.utc(2026, 12, 8, 10);
+      final running = WorkSession(
+        id: 'running',
+        projectId: 'p1',
+        startedAt: now,
+        resumedAt: now,
+      );
+      final paused = WorkSession(
+        id: 'paused',
+        projectId: 'p2',
+        startedAt: now,
+        durationSeconds: 90,
+      );
+      final finished = WorkSession(
+        id: 'finished',
+        projectId: 'p1',
+        startedAt: now,
+        endedAt: now.add(const Duration(minutes: 2)),
+        durationSeconds: 120,
+      );
+
+      await repository.saveSessions([running, paused, finished]);
+      final loaded = await repository.load();
+
+      expect(loaded.sessions, hasLength(3));
+      expect(loaded.sessions[0].isRunning, isTrue);
+      expect(loaded.sessions[1].isPaused, isTrue);
+      expect(loaded.sessions[1].durationSeconds, 90);
+      expect(loaded.sessions[2].endedAt, finished.endedAt);
+      expect(loaded.sessions[2].elapsedSecondsAt(now.add(const Duration(hours: 1))), 120);
+    });
+  });
+}
