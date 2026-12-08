@@ -36,7 +36,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     });
     try {
       final update = await _updater.checkForUpdate();
-      if (!mounted) return;
+      if (!mounted) {
+      return;
+    }
       setState(() {
         _update = update;
         _status = update == null
@@ -44,9 +46,13 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
             : null;
       });
     } catch (error) {
-      if (mounted && !silent) setState(() => _error = 'Não foi possível verificar: $error');
+      if (mounted && !silent) {
+        setState(() => _error = 'Não foi possível verificar: $error');
+      }
     } finally {
-      if (mounted) setState(() => _checking = false);
+      if (mounted) {
+        setState(() => _checking = false);
+      }
     }
   }
 
@@ -63,7 +69,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
       await _updater.downloadAndInstall(
         update,
         onProgress: (value) {
-          if (mounted) setState(() => _progress = value);
+          if (mounted) {
+            setState(() => _progress = value);
+          }
         },
       );
       if (mounted) {
