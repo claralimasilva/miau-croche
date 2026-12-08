@@ -36,7 +36,9 @@ class _MainShellState extends State<MainShell> {
   }
 
   void _refresh() {
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   @override
@@ -148,7 +150,9 @@ class _MainShellState extends State<MainShell> {
         ],
       ),
     );
-    if (confirmed == true) await onConfirm();
+    if (confirmed == true) {
+      await onConfirm();
+    }
   }
 
 
@@ -161,7 +165,9 @@ class _MainShellState extends State<MainShell> {
         source: ImageSource.gallery,
         imageQuality: 85,
       );
-      if (picked == null) return;
+      if (picked == null) {
+        return;
+      }
       final appDirectory = await getApplicationDocumentsDirectory();
       final photoDirectory = Directory(
         p.join(appDirectory.path, 'miau_croche', 'images'),
@@ -264,7 +270,9 @@ class _MainShellState extends State<MainShell> {
                                 firstDate: DateTime(2000),
                                 lastDate: DateTime(2100),
                               );
-                              if (date != null) setDialogState(() => startedAt = date);
+                              if (date != null) {
+                                setDialogState(() => startedAt = date);
+                              }
                             },
                           ),
                           OutlinedButton.icon(
@@ -277,7 +285,9 @@ class _MainShellState extends State<MainShell> {
                                 firstDate: DateTime(2000),
                                 lastDate: DateTime(2100),
                               );
-                              if (date != null) setDialogState(() => targetDate = date);
+                              if (date != null) {
+                                setDialogState(() => targetDate = date);
+                              }
                             },
                           ),
                         ],
@@ -311,7 +321,9 @@ class _MainShellState extends State<MainShell> {
             TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
             FilledButton(
               onPressed: () {
-                if (formKey.currentState!.validate()) Navigator.pop(dialogContext, true);
+                if (formKey.currentState!.validate()) {
+                  Navigator.pop(dialogContext, true);
+                }
               },
               child: const Text('Salvar'),
             ),
@@ -431,7 +443,9 @@ class _MainShellState extends State<MainShell> {
             TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
             FilledButton(
               onPressed: () {
-                if (formKey.currentState!.validate()) Navigator.pop(dialogContext, true);
+                if (formKey.currentState!.validate()) {
+                  Navigator.pop(dialogContext, true);
+                }
               },
               child: const Text('Salvar receita'),
             ),
