@@ -66,7 +66,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               const SizedBox(height: 12),
               if (active == null) ...[
                 DropdownButtonFormField<String?>(
-                  initialValue: _projectId,
+                  initialValue: widget.projects.any((project) => project.id == _projectId) ? _projectId : null,
                   decoration: const InputDecoration(labelText: 'Projeto'),
                   items: [
                     const DropdownMenuItem<String?>(value: null, child: Text('Sem projeto')),
