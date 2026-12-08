@@ -53,7 +53,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    const titles = ['Início', 'Contador', 'Projetos', 'Receitas', 'Histórico'];
+    const titles = ['Início', 'Contador', 'Projetos', 'Histórico', 'Receitas'];
     final selectedCounterId = _state.counters.isEmpty
         ? ''
         : (_selectedCounterId != null && _state.counters.any((item) => item.id == _selectedCounterId)
@@ -90,7 +90,7 @@ class _MainShellState extends State<MainShell> {
                   recipeCount: _state.recipes.length,
                   onOpenCounter: () => setState(() => _tab = 1),
                   onOpenProjects: () => setState(() => _tab = 2),
-                  onOpenRecipes: () => setState(() => _tab = 3),
+                  onOpenRecipes: () => setState(() => _tab = 4),
                 ),
                 CounterScreen(
                   counters: _state.counters,
@@ -154,8 +154,8 @@ class _MainShellState extends State<MainShell> {
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Início'),
           NavigationDestination(icon: Icon(Icons.plus_one_rounded), label: 'Contador'),
           NavigationDestination(icon: Icon(Icons.work_outline_rounded), label: 'Projetos'),
-          NavigationDestination(icon: Icon(Icons.menu_book_outlined), label: 'Receitas'),
           NavigationDestination(icon: Icon(Icons.history_rounded), label: 'Histórico'),
+          NavigationDestination(icon: Icon(Icons.menu_book_outlined), label: 'Receitas'),
         ],
       ),
     );
