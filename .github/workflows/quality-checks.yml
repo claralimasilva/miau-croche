@@ -20,6 +20,16 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: dart format .
-      - run: flutter analyze
-      - run: flutter test
+      - name: Format, analyze and test
+        run: |
+          set +e
+          dart format .
+          format_status=$?
+          flutter analyze
+          analyze_status=$?
+          flutter test
+          test_status=$?
+          echo "Format: $format_status | Analyze: $analyze_status | Tests: $test_status"
+          if [ "$format_status" -ne 0 ] || [ "$analyze_status" -ne 0 ] || [ "$test_status" -ne 0 ]; then
+            exit 1
+          fi
