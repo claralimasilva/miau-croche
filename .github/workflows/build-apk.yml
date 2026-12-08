@@ -36,9 +36,17 @@ jobs:
         run: gradle wrapper --gradle-version 9.5.0
       - name: Quality checks
         run: |
+          set +e
           dart format .
+          format_status=$?
           flutter analyze
+          analyze_status=$?
           flutter test
+          test_status=$?
+          echo "Format: $format_status | Analyze: $analyze_status | Tests: $test_status"
+          if [ "$format_status" -ne 0 ] || [ "$analyze_status" -ne 0 ] || [ "$test_status" -ne 0 ]; then
+            exit 1
+          fi
       - name: Configure stable Android signing
         if: github.event_name != 'pull_request'
         env:
