@@ -1,6 +1,11 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../core/theme/app_theme.dart';
 import '../data/crochet_repository.dart';
@@ -31,9 +36,7 @@ class _MainShellState extends State<MainShell> {
   }
 
   void _refresh() {
-    if (mounted) {
-      setState(() {});
-    }
+    if (mounted) setState(() {});
   }
 
   @override
@@ -145,8 +148,44 @@ class _MainShellState extends State<MainShell> {
         ],
       ),
     );
-    if (confirmed == true) {
-      await onConfirm();
+    if (confirmed == true) await onConfirm();
+  }
+
+
+  Future<void> _pickPhoto(
+    TextEditingController controller,
+    StateSetter updateDialog,
+  ) async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      final appDirectory = await getApplicationDocumentsDirectory();
+      final photoDirectory = Directory(
+        p.join(appDirectory.path, 'miau_croche', 'images'),
+      );
+      await photoDirectory.create(recursive: true);
+      final extension = p.extension(picked.path).isEmpty
+          ? '.jpg'
+          : p.extension(picked.path);
+      final destination = File(
+        p.join(
+          photoDirectory.path,
+          '${DateTime.now().microsecondsSinceEpoch}$extension',
+        ),
+      );
+      await File(picked.path).copy(destination.path);
+      final references = _lines(controller.text)..add(destination.path);
+      controller.text = references.join('\n');
+      updateDialog(() {});
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Não foi possível adicionar a foto: $error')),
+        );
+      }
     }
   }
 
@@ -225,9 +264,7 @@ class _MainShellState extends State<MainShell> {
                                 firstDate: DateTime(2000),
                                 lastDate: DateTime(2100),
                               );
-                              if (date != null) {
-                                setDialogState(() => startedAt = date);
-                              }
+                              if (date != null) setDialogState(() => startedAt = date);
                             },
                           ),
                           OutlinedButton.icon(
@@ -240,22 +277,28 @@ class _MainShellState extends State<MainShell> {
                                 firstDate: DateTime(2000),
                                 lastDate: DateTime(2100),
                               );
-                              if (date != null) {
-                                setDialogState(() => targetDate = date);
-                              }
+                              if (date != null) setDialogState(() => targetDate = date);
                             },
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _pickPhoto(images, setDialogState),
+                        icon: const Icon(Icons.add_photo_alternate_outlined),
+                        label: const Text('Adicionar foto da galeria'),
+                      ),
+                    ),
                     TextFormField(
                       controller: images,
                       minLines: 2,
                       maxLines: 4,
                       decoration: const InputDecoration(
-                        labelText: 'Fotos (caminhos ou URLs)',
-                        helperText: 'Adicione uma referência por linha.',
+                        labelText: 'Fotos adicionadas (ou URLs)',
+                        helperText: 'Uma referência por linha. Fotos da galeria ficam salvas no app.',
                         prefixIcon: Icon(Icons.photo_library_outlined),
                       ),
                     ),
@@ -268,9 +311,7 @@ class _MainShellState extends State<MainShell> {
             TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
             FilledButton(
               onPressed: () {
-                if (formKey.currentState!.validate()) {
-                  Navigator.pop(dialogContext, true);
-                }
+                if (formKey.currentState!.validate()) Navigator.pop(dialogContext, true);
               },
               child: const Text('Salvar'),
             ),
@@ -357,11 +398,22 @@ class _MainShellState extends State<MainShell> {
                       decoration: const InputDecoration(labelText: 'Instruções por etapas', helperText: 'Uma etapa por linha.'),
                     ),
                     const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _pickPhoto(images, setDialogState),
+                        icon: const Icon(Icons.add_photo_alternate_outlined),
+                        label: const Text('Adicionar imagem da galeria'),
+                      ),
+                    ),
                     TextFormField(
                       controller: images,
                       minLines: 2,
                       maxLines: 4,
-                      decoration: const InputDecoration(labelText: 'Imagens (caminhos ou URLs)', helperText: 'Adicione uma referência por linha.'),
+                      decoration: const InputDecoration(
+                        labelText: 'Imagens adicionadas (ou URLs)',
+                        helperText: 'Uma referência por linha. Imagens da galeria ficam salvas no app.',
+                      ),
                     ),
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
@@ -379,9 +431,7 @@ class _MainShellState extends State<MainShell> {
             TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
             FilledButton(
               onPressed: () {
-                if (formKey.currentState!.validate()) {
-                  Navigator.pop(dialogContext, true);
-                }
+                if (formKey.currentState!.validate()) Navigator.pop(dialogContext, true);
               },
               child: const Text('Salvar receita'),
             ),
