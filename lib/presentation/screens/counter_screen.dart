@@ -13,6 +13,8 @@ class CounterScreen extends StatelessWidget {
     required this.projects,
     required this.timeLabel,
     required this.isRunning,
+    required this.hasActiveSession,
+    required this.onFinishTimer,
     required this.onSelectCounter,
     required this.onAddCounter,
     required this.onIncrementStitch,
@@ -30,6 +32,8 @@ class CounterScreen extends StatelessWidget {
   final List<CrochetProject> projects;
   final String timeLabel;
   final bool isRunning;
+  final bool hasActiveSession;
+  final VoidCallback onFinishTimer;
   final ValueChanged<String> onSelectCounter;
   final VoidCallback onAddCounter;
   final VoidCallback onIncrementStitch;
@@ -106,16 +110,27 @@ class CounterScreen extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(18),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Cronômetro', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+              const Text('Cronômetro da sessão', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
               const SizedBox(height: 10),
               Center(child: Text(timeLabel, style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800))),
               const SizedBox(height: 12),
               SizedBox(width: double.infinity, child: FilledButton.icon(
                 onPressed: onToggleTimer,
                 icon: Icon(isRunning ? Icons.pause_rounded : Icons.play_arrow_rounded),
-                label: Text(isRunning ? 'Pausar' : 'Iniciar'),
+                label: Text(isRunning ? 'Pausar' : hasActiveSession ? 'Retomar' : 'Iniciar'),
                 style: FilledButton.styleFrom(backgroundColor: AppColors.pink, foregroundColor: Colors.white),
               )),
+              if (hasActiveSession) ...[
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton.icon(
+                    onPressed: onFinishTimer,
+                    icon: const Icon(Icons.stop_rounded),
+                    label: const Text('Encerrar sessão'),
+                  ),
+                ),
+              ],
             ]),
           ),
         ),

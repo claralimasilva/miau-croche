@@ -90,7 +90,7 @@ class HomeScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           StatCard(
-            title: 'Tempo nesta sessão',
+            title: 'Tempo total de crochê',
             value: timeLabel,
             icon: Icons.timer_outlined,
           ),

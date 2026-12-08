@@ -14,9 +14,12 @@ class CrochetAppState extends ChangeNotifier {
   List<CrochetProject> projects = [];
   List<CrochetRecipe> recipes = [];
   List<CrochetCounter> counters = [];
+  List<WorkSession> sessions = [];
+  WorkSession? activeSession;
   final Map<String, List<CrochetCounter>> _counterUndo = {};
   bool isLoaded = false;
-  bool isRunning = false;
+  bool get isRunning => activeSession?.isRunning ?? false;
+  bool get isPaused => activeSession?.isPaused ?? false;
   Timer? _ticker;
 
   Future<void> load() async {
@@ -27,11 +30,14 @@ class CrochetAppState extends ChangeNotifier {
     projects = data.projects;
     recipes = data.recipes;
     counters = data.counters;
+    sessions = data.sessions;
+    activeSession = _findActiveSession();
     if (counters.isEmpty) {
       counters = [CrochetCounter(id: 'general-counter', name: 'Contador geral', stitches: data.stitches, rows: data.rows)];
       await _repository.saveCrochetCounters(counters);
     }
     isLoaded = true;
+    if (isRunning) _startTicker();
     notifyListeners();
   }
 
@@ -201,36 +207,115 @@ class CrochetAppState extends ChangeNotifier {
         isFavorite: !recipe.isFavorite,
       ));
 
-  void toggleTimer() {
-    if (isRunning) {
-      _ticker?.cancel();
-      isRunning = false;
-      _persistTime();
-      notifyListeners();
-      return;
+  WorkSession? _findActiveSession() {
+    for (final session in sessions.reversed) {
+      if (session.endedAt == null) return session;
     }
-    isRunning = true;
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      elapsedSeconds++;
-      notifyListeners();
-      if (elapsedSeconds % 10 == 0) _persistTime();
-    });
+    return null;
+  }
+
+  int get currentSessionSeconds =>
+      activeSession?.elapsedSecondsAt(DateTime.now()) ?? 0;
+
+  int get totalTrackedSeconds => elapsedSeconds +
+      sessions.fold(0, (total, session) =>
+          total + session.elapsedSecondsAt(DateTime.now()));
+
+  int trackedSecondsForProject(String? projectId) =>
+      sessions
+          .where((session) => session.projectId == projectId)
+          .fold(0, (total, session) =>
+              total + session.elapsedSecondsAt(DateTime.now()));
+
+  Future<void> startSession({String? projectId}) async {
+    if (activeSession != null) {
+      throw StateError('Finalize ou retome a sessão atual antes de iniciar outra.');
+    }
+    final now = DateTime.now();
+    final session = WorkSession(
+      id: now.microsecondsSinceEpoch.toString(),
+      projectId: projectId,
+      startedAt: now,
+      resumedAt: now,
+    );
+    sessions = [...sessions, session];
+    activeSession = session;
+    await _repository.saveSessions(sessions);
+    _startTicker();
     notifyListeners();
   }
 
-  Future<void> _persistTime() => _repository.saveElapsedSeconds(elapsedSeconds);
+  Future<void> pauseSession() async {
+    final current = activeSession;
+    if (current == null || !current.isRunning) return;
+    _ticker?.cancel();
+    final updated = current.pause(DateTime.now());
+    _replaceSession(updated);
+    await _repository.saveSessions(sessions);
+    notifyListeners();
+  }
 
-  String get timeLabel {
-    final h = elapsedSeconds ~/ 3600;
-    final m = (elapsedSeconds % 3600) ~/ 60;
-    final s = elapsedSeconds % 60;
+  Future<void> resumeSession() async {
+    final current = activeSession;
+    if (current == null || !current.isPaused) return;
+    final updated = current.resume(DateTime.now());
+    _replaceSession(updated);
+    await _repository.saveSessions(sessions);
+    _startTicker();
+    notifyListeners();
+  }
+
+  Future<void> finishSession() async {
+    final current = activeSession;
+    if (current == null) return;
+    _ticker?.cancel();
+    final updated = current.finish(DateTime.now());
+    _replaceSession(updated);
+    activeSession = null;
+    await _repository.saveSessions(sessions);
+    notifyListeners();
+  }
+
+  void _replaceSession(WorkSession updated) {
+    sessions = [
+      for (final session in sessions)
+        if (session.id == updated.id) updated else session,
+    ];
+    activeSession = updated.endedAt == null ? updated : null;
+  }
+
+  void _startTicker() {
+    _ticker?.cancel();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      notifyListeners();
+    });
+  }
+
+  /// Compatibility with the previous single stopwatch control.
+  Future<void> toggleTimer({String? projectId}) async {
+    if (activeSession == null) {
+      await startSession(projectId: projectId);
+    } else if (isRunning) {
+      await pauseSession();
+    } else {
+      await resumeSession();
+    }
+  }
+
+  String formatDuration(int seconds) {
+    final h = seconds ~/ 3600;
+    final m = (seconds % 3600) ~/ 60;
+    final s = seconds % 60;
     return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
+
+  String get timeLabel => activeSession == null
+      ? formatDuration(elapsedSeconds)
+      : formatDuration(currentSessionSeconds);
 
   @override
   void dispose() {
     _ticker?.cancel();
-    _persistTime();
     super.dispose();
   }
 }

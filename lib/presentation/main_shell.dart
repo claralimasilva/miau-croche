@@ -13,6 +13,7 @@ import '../domain/models.dart';
 import 'app_state.dart';
 import 'screens/counter_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/history_screen.dart';
 import 'screens/projects_screen.dart';
 import 'screens/recipes_screen.dart';
 
@@ -52,7 +53,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    const titles = ['Início', 'Contador', 'Projetos', 'Receitas'];
+    const titles = ['Início', 'Contador', 'Projetos', 'Histórico', 'Receitas'];
     final selectedCounterId = _state.counters.isEmpty
         ? ''
         : (_selectedCounterId != null && _state.counters.any((item) => item.id == _selectedCounterId)
@@ -84,12 +85,12 @@ class _MainShellState extends State<MainShell> {
                 HomeScreen(
                   stitches: _state.stitches,
                   rows: _state.rows,
-                  timeLabel: _state.timeLabel,
+                  timeLabel: _state.formatDuration(_state.totalTrackedSeconds),
                   projectCount: _state.projects.length,
                   recipeCount: _state.recipes.length,
                   onOpenCounter: () => setState(() => _tab = 1),
                   onOpenProjects: () => setState(() => _tab = 2),
-                  onOpenRecipes: () => setState(() => _tab = 3),
+                  onOpenRecipes: () => setState(() => _tab = 4),
                 ),
                 CounterScreen(
                   counters: _state.counters,
@@ -97,6 +98,8 @@ class _MainShellState extends State<MainShell> {
                   projects: _state.projects,
                   timeLabel: _state.timeLabel,
                   isRunning: _state.isRunning,
+                  hasActiveSession: _state.activeSession != null,
+                  onFinishTimer: _state.finishSession,
                   onSelectCounter: (id) => setState(() => _selectedCounterId = id),
                   onAddCounter: _createCounter,
                   onIncrementStitch: () => _state.adjustCounter(selectedCounterId, stitchesDelta: 1),
@@ -104,7 +107,9 @@ class _MainShellState extends State<MainShell> {
                   onIncrementRow: () => _state.adjustCounter(selectedCounterId, rowsDelta: 1),
                   onDecrementRow: () => _state.adjustCounter(selectedCounterId, rowsDelta: -1),
                   onUndo: () => _state.undoCounter(selectedCounterId),
-                  onToggleTimer: _state.toggleTimer,
+                  onToggleTimer: () => _state.toggleTimer(
+                    projectId: _state.counters.firstWhere((item) => item.id == selectedCounterId).projectId,
+                  ),
                   onReset: () => _state.resetCounter(selectedCounterId),
                 ),
                 ProjectsScreen(
@@ -117,6 +122,17 @@ class _MainShellState extends State<MainShell> {
                     message: 'O projeto será removido permanentemente.',
                     onConfirm: () => _state.removeProject(id),
                   ),
+                ),
+                HistoryScreen(
+                  projects: _state.projects,
+                  sessions: _state.sessions,
+                  activeSession: _state.activeSession,
+                  totalSeconds: _state.totalTrackedSeconds,
+                  formatDuration: _state.formatDuration,
+                  onStart: (projectId) => _state.startSession(projectId: projectId),
+                  onPause: _state.pauseSession,
+                  onResume: _state.resumeSession,
+                  onFinish: _state.finishSession,
                 ),
                 RecipesScreen(
                   recipes: _state.recipes,
@@ -138,6 +154,7 @@ class _MainShellState extends State<MainShell> {
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Início'),
           NavigationDestination(icon: Icon(Icons.plus_one_rounded), label: 'Contador'),
           NavigationDestination(icon: Icon(Icons.work_outline_rounded), label: 'Projetos'),
+          NavigationDestination(icon: Icon(Icons.history_rounded), label: 'Histórico'),
           NavigationDestination(icon: Icon(Icons.menu_book_outlined), label: 'Receitas'),
         ],
       ),
