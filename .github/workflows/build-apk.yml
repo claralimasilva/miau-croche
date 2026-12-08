@@ -52,9 +52,17 @@ jobs:
           test -n "$ANDROID_KEY_ALIAS" || (echo "Missing ANDROID_KEY_ALIAS secret" && exit 1)
           test -n "$ANDROID_KEY_PASSWORD" || (echo "Missing ANDROID_KEY_PASSWORD secret" && exit 1)
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
-      - name: Build release APK
+      - name: Build release APK (pull request validation)
+        if: github.event_name == 'pull_request'
         env:
-          ANDROID_KEYSTORE_PATH: ${{ github.event_name == 'pull_request' && '' || format('{0}/android/app/upload-keystore.jks', github.workspace) }}
+          # Whitespace is intentionally treated as blank by Gradle's isNullOrBlank(),
+          # so PR builds use the debug signing config without requiring secrets.
+          ANDROID_KEYSTORE_PATH: " "
+        run: flutter build apk --release
+      - name: Build signed release APK
+        if: github.event_name != 'pull_request'
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ format('{0}/android/app/upload-keystore.jks', github.workspace) }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
