@@ -8,7 +8,6 @@ import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Build
-import androidx.core.app.ActivityCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -16,6 +15,7 @@ import java.io.File
 import java.security.MessageDigest
 
 class MainActivity : FlutterActivity() {
+    private var notificationPermissionResult: MethodChannel.Result? = null
     private val channelName = "com.clara.miaucroche/app"
     private val notificationChannelId = "miau_croche_alerts_v1"
 
@@ -32,8 +32,15 @@ class MainActivity : FlutterActivity() {
                         if (Build.VERSION.SDK_INT >= 33 &&
                             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                         ) {
-                            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7301)
-                            result.success(false)
+                            if (notificationPermissionResult != null) {
+                                result.error("REQUEST_IN_PROGRESS", "A solicitação de permissão já está aberta.", null)
+                            } else {
+                                notificationPermissionResult = result
+                                requestPermissions(
+                                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                                    NOTIFICATION_PERMISSION_REQUEST
+                                )
+                            }
                         } else {
                             result.success(notificationManager().areNotificationsEnabled())
                         }
@@ -58,6 +65,21 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == NOTIFICATION_PERMISSION_REQUEST) {
+            val permissionResult = notificationPermissionResult ?: return
+            notificationPermissionResult = null
+            permissionResult.success(
+                grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+            )
+        }
     }
 
     private fun notificationManager() =
@@ -135,6 +157,7 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
+        private const val NOTIFICATION_PERMISSION_REQUEST = 7302
         private const val P = Build.VERSION_CODES.P
     }
 }
