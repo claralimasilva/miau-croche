@@ -232,12 +232,10 @@ class _MainShellState extends State<MainShell> {
         images: images,
       );
       final bytes = Uint8List.fromList(utf8.encode(backup.encode()));
-      final saved = await FilePicker.platform.saveFile(
+      final saved = await FilePicker.saveFile(
         dialogTitle: 'Salvar backup do Miau Crochê',
         fileName: 'miau-croche-backup-${DateTime.now().toIso8601String().substring(0, 10)}.json',
         bytes: bytes,
-        type: FileType.custom,
-        allowedExtensions: ['json'],
       );
       if (!mounted || saved == null) {
         return;
@@ -255,19 +253,21 @@ class _MainShellState extends State<MainShell> {
   }
 
   Future<void> _importBackup() async {
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final picked = await FilePicker.pickFile(
         dialogTitle: 'Selecionar backup do Miau Crochê',
         type: FileType.custom,
         allowedExtensions: ['json'],
-        withData: true,
       );
-      if (result == null || result.files.single.bytes == null || !mounted) {
+      if (picked == null || !mounted) {
         return;
       }
-      final backup = CrochetBackup.decode(
-        utf8.decode(result.files.single.bytes!),
-      );
+      final backupBytes = await picked.readAsBytes();
+      if (!mounted) {
+        return;
+      }
+      final backup = CrochetBackup.decode(utf8.decode(backupBytes));
       final data = backup.data;
       final mode = await showDialog<bool>(
         context: context,
@@ -334,19 +334,19 @@ class _MainShellState extends State<MainShell> {
       );
       await _state.restoreBackup(restoredData, merge: mode);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(content: Text(mode ? 'Backup mesclado com sucesso.' : 'Backup restaurado com sucesso.')),
         );
       }
     } on FormatException catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(content: Text('Backup inválido ou incompatível: ${error.message}')),
         );
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(content: Text('Falha ao importar backup. Os dados atuais foram preservados: $error')),
         );
       }
