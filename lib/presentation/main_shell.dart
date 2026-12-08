@@ -85,7 +85,7 @@ class _MainShellState extends State<MainShell> {
                 HomeScreen(
                   stitches: _state.stitches,
                   rows: _state.rows,
-                  timeLabel: _state.timeLabel,
+                  timeLabel: _state.formatDuration(_state.totalTrackedSeconds),
                   projectCount: _state.projects.length,
                   recipeCount: _state.recipes.length,
                   onOpenCounter: () => setState(() => _tab = 1),
