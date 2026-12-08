@@ -69,16 +69,16 @@ void main() {
   test('rejects projects and recipes without names', () async {
     final state = CrochetAppState(LocalCrochetRepository());
     await state.load();
-    expect(
-      () => state.saveProject(CrochetProject(
+    await expectLater(
+      state.saveProject(CrochetProject(
         id: 'p',
         name: ' ',
         createdAt: DateTime.utc(2026),
       )),
       throwsArgumentError,
     );
-    expect(
-      () => state.saveRecipe(const CrochetRecipe(id: 'r', title: '')),
+    await expectLater(
+      state.saveRecipe(const CrochetRecipe(id: 'r', title: '')),
       throwsArgumentError,
     );
     state.dispose();
