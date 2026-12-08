@@ -23,14 +23,20 @@ jobs:
         run: |
           set -euo pipefail
           tag="$(python3 - <<'PY'
-          import re
           from pathlib import Path
 
-          content = Path("pubspec.yaml").read_text()
-          match = re.search(r"(?m)^version:\s*['\\"]?([^+'\\"\\s]+)", content)
-          if not match:
+          version_line = next(
+              (line for line in Path("pubspec.yaml").read_text().splitlines()
+               if line.startswith("version:")),
+              None,
+          )
+          if version_line is None:
               raise SystemExit("Could not read app version from pubspec.yaml.")
-          print(f"v{match.group(1)}")
+          version = version_line.split(":", 1)[1].strip().strip(chr(34) + chr(39)).split("+", 1)[0]
+          parts = version.split(".")
+          if len(parts) != 3 or not all(part.isdigit() for part in parts):
+              raise SystemExit(f"Expected a stable x.y.z app version, found: {version!r}")
+          print(f"v{version}")
           PY
           )"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
