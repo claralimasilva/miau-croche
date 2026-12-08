@@ -116,6 +116,14 @@ class CrochetCounter {
   final int rows;
   final int? targetStitches;
   final int? targetRows;
+
+  CrochetCounter copyWith({String? name, int? stitches, int? rows, int? targetStitches, int? targetRows, bool clearTargetStitches = false, bool clearTargetRows = false}) => CrochetCounter(
+    id: id, name: name ?? this.name, projectId: projectId,
+    stitches: stitches ?? this.stitches, rows: rows ?? this.rows,
+    targetStitches: clearTargetStitches ? null : targetStitches ?? this.targetStitches,
+    targetRows: clearTargetRows ? null : targetRows ?? this.targetRows,
+  );
+
   Map<String, Object?> toJson() => {'id': id, 'name': name, 'projectId': projectId, 'stitches': stitches, 'rows': rows, 'targetStitches': targetStitches, 'targetRows': targetRows};
   factory CrochetCounter.fromJson(Map<String, dynamic> json) => CrochetCounter(id: json['id'] as String, name: json['name'] as String, projectId: json['projectId'] as String?, stitches: json['stitches'] as int? ?? 0, rows: json['rows'] as int? ?? 0, targetStitches: json['targetStitches'] as int?, targetRows: json['targetRows'] as int?);
 }
