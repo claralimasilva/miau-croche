@@ -72,6 +72,24 @@ void main() {
     state.dispose();
   });
 
+  test('aggregates tracked time by project and includes legacy total', () async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = LocalCrochetRepository();
+    final now = DateTime.utc(2026, 12, 8, 10);
+    await repository.saveElapsedSeconds(10);
+    await repository.saveSessions([
+      WorkSession(id: 'a', projectId: 'p1', startedAt: now, durationSeconds: 90),
+      WorkSession(id: 'b', projectId: 'p2', startedAt: now, durationSeconds: 30),
+    ]);
+
+    final state = CrochetAppState(repository);
+    await state.load();
+    expect(state.trackedSecondsForProject('p1'), 90);
+    expect(state.trackedSecondsForProject('p2'), 30);
+    expect(state.totalTrackedSeconds, 130);
+    state.dispose();
+  });
+
   group('session persistence', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));
 
