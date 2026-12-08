@@ -7,7 +7,31 @@ import 'package:miau_croche/presentation/app_state.dart';
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('legacy counters migrate and are persisted in the new format', () async {\n    SharedPreferences.setMockInitialValues({'stitches': 37, 'rows': 8});\n    final repository = LocalCrochetRepository();\n    final migrated = await repository.load();\n\n    expect(migrated.counters, hasLength(1));\n    expect(migrated.counters.single.id, 'legacy-general-counter');\n    expect(migrated.counters.single.stitches, 37);\n    expect(migrated.counters.single.rows, 8);\n    final preferences = await SharedPreferences.getInstance();\n    expect(preferences.getString('miau_croche.counters.v1'), isNotNull);\n  });\n\n  test('counter values are capped at 999999', () async {\n    final state = CrochetAppState(LocalCrochetRepository());\n    await state.load();\n    final id = state.counters.first.id;\n\n    await state.adjustCounter(id, stitchesDelta: 1000005, rowsDelta: 1000005);\n    expect(state.counters.first.stitches, 999999);\n    expect(state.counters.first.rows, 999999);\n    state.dispose();\n  });\n\n  test('counters are independent and persist by project', () async {
+  test('legacy counters migrate and are persisted in the new format', () async {
+    SharedPreferences.setMockInitialValues({'stitches': 37, 'rows': 8});
+    final repository = LocalCrochetRepository();
+    final migrated = await repository.load();
+
+    expect(migrated.counters, hasLength(1));
+    expect(migrated.counters.single.id, 'legacy-general-counter');
+    expect(migrated.counters.single.stitches, 37);
+    expect(migrated.counters.single.rows, 8);
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getString('miau_croche.counters.v1'), isNotNull);
+  });
+
+  test('counter values are capped at 999999', () async {
+    final state = CrochetAppState(LocalCrochetRepository());
+    await state.load();
+    final id = state.counters.first.id;
+
+    await state.adjustCounter(id, stitchesDelta: 1000005, rowsDelta: 1000005);
+    expect(state.counters.first.stitches, 999999);
+    expect(state.counters.first.rows, 999999);
+    state.dispose();
+  });
+
+  test('counters are independent and persist by project', () async {
     final state = CrochetAppState(LocalCrochetRepository());
     await state.load();
     await state.saveProject(CrochetProject(
