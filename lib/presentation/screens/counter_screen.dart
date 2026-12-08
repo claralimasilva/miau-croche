@@ -46,7 +46,7 @@ class CounterScreen extends StatelessWidget {
       (counter) => counter.id == selectedCounterId,
       orElse: () => counters.first,
     );
-    final project = projects.where((item) => item.id == selected.projectId).firstOrNull;
+    final project = _projectFor(projects, selected.projectId);
     final stitchProgress = selected.targetStitches == null || selected.targetStitches == 0
         ? null
         : (selected.stitches / selected.targetStitches!).clamp(0.0, 1.0);
@@ -67,7 +67,7 @@ class CounterScreen extends StatelessWidget {
               value: selected.id,
               decoration: const InputDecoration(labelText: 'Contador'),
               items: counters.map((counter) {
-                final owner = projects.where((item) => item.id == counter.projectId).firstOrNull;
+                final owner = _projectFor(projects, counter.projectId);
                 return DropdownMenuItem(value: counter.id, child: Text(owner == null ? counter.name : '${counter.name} • ${owner.name}', overflow: TextOverflow.ellipsis));
               }).toList(),
               onChanged: (value) { if (value != null) onSelectCounter(value); },
@@ -169,4 +169,12 @@ class _GoalProgress extends StatelessWidget {
       )),
     ]),
   );
+}
+
+CrochetProject? _projectFor(List<CrochetProject> projects, String? id) {
+  if (id == null) return null;
+  for (final project in projects) {
+    if (project.id == id) return project;
+  }
+  return null;
 }
