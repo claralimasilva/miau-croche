@@ -106,6 +106,28 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
         ),
         const SizedBox(height: 18),
+        const Text('Tempo por projeto', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink)),
+        const SizedBox(height: 8),
+        if (widget.projects.isEmpty)
+          const Card(child: Padding(
+            padding: EdgeInsets.all(16),
+            child: Text('Cadastre projetos para comparar o tempo dedicado a cada peça.'),
+          ))
+        else
+          ...widget.projects.map((project) {
+            final seconds = widget.sessions
+                .where((session) => session.projectId == project.id)
+                .fold(0, (total, session) => total + session.elapsedSecondsAt(now));
+            final projectSessions = widget.sessions.where((session) => session.projectId == project.id).length;
+            return Card(
+              child: ListTile(
+                title: Text(project.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text('$projectSessions sessões • ${project.status}'),
+                trailing: Text(widget.formatDuration(seconds), style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            );
+          }),
+        const SizedBox(height: 18),
         const Text('Histórico de sessões', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink)),
         const SizedBox(height: 8),
         if (sessions.isEmpty)
