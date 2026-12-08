@@ -25,12 +25,17 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Pin Flutter to Java 21
+        run: |
+          flutter config --jdk-dir="$JAVA_HOME"
+          java -version
       - name: Install dependencies
         run: flutter pub get
       - name: Prepare Android local.properties
         run: |
           echo "flutter.sdk=$FLUTTER_ROOT" > android/local.properties
           echo "sdk.dir=$ANDROID_HOME" >> android/local.properties
+          echo "org.gradle.java.home=$JAVA_HOME" >> android/gradle.properties
       - name: Generate Gradle wrapper
         run: |
           mkdir -p /tmp/gradle-wrapper-generator
