@@ -239,7 +239,7 @@ class _MainShellState extends State<MainShell> {
         type: FileType.custom,
         allowedExtensions: ['json'],
       );
-      if (!mounted || saved == null) return;
+      if (!mounted || saved == null) {\n        return;\n      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Backup exportado com ${data.projects.length} projetos, ${data.recipes.length} receitas e ${images.length} imagens.')),
       );
@@ -260,7 +260,7 @@ class _MainShellState extends State<MainShell> {
         allowedExtensions: ['json'],
         withData: true,
       );
-      if (result == null || result.files.single.bytes == null || !mounted) return;
+      if (result == null || result.files.single.bytes == null || !mounted) {\n        return;\n      }
       final backup = CrochetBackup.decode(
         utf8.decode(result.files.single.bytes!),
       );
@@ -291,7 +291,7 @@ class _MainShellState extends State<MainShell> {
           ],
         ),
       );
-      if (mode == null || !mounted) return;
+      if (mode == null || !mounted) {\n        return;\n      }
 
       final appDirectory = await getApplicationDocumentsDirectory();
       final imageDirectory = Directory(p.join(appDirectory.path, 'miau_croche', 'images'));
