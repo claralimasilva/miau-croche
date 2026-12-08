@@ -39,6 +39,38 @@ void main() {
     });
   });
 
+  test('app state starts, pauses, resumes and finishes one session', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = CrochetAppState(LocalCrochetRepository());
+    await state.load();
+
+    await state.startSession(projectId: 'project-1');
+    expect(state.activeSession?.projectId, 'project-1');
+    expect(state.isRunning, isTrue);
+    await expectLater(
+      state.startSession(projectId: 'project-2'),
+      throwsStateError,
+    );
+
+    await state.pauseSession();
+    expect(state.isPaused, isTrue);
+    final pausedSeconds = state.activeSession!.durationSeconds;
+
+    await state.resumeSession();
+    expect(state.isRunning, isTrue);
+    expect(state.activeSession!.durationSeconds, pausedSeconds);
+
+    await state.finishSession();
+    expect(state.activeSession, isNull);
+    expect(state.sessions, hasLength(1));
+    expect(state.sessions.single.endedAt, isNotNull);
+
+    final persisted = await LocalCrochetRepository().load();
+    expect(persisted.sessions, hasLength(1));
+    expect(persisted.sessions.single.endedAt, isNotNull);
+    state.dispose();
+  });
+
   group('session persistence', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));
 
