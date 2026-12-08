@@ -70,11 +70,15 @@ class CrochetAppState extends ChangeNotifier {
 
   Future<void> adjustCounter(String id, {int stitchesDelta = 0, int rowsDelta = 0}) async {
     final index = counters.indexWhere((item) => item.id == id);
-    if (index < 0) {\n      return;\n    }
+    if (index < 0) {
+      return;
+    }
     final current = counters[index];
     final history = _counterUndo.putIfAbsent(id, () => <CrochetCounter>[]);
     history.add(current);
-    if (history.length > 50) {\n      history.removeAt(0);\n    }
+    if (history.length > 50) {
+      history.removeAt(0);
+    }
     counters = [...counters]..[index] = current.copyWith(
       stitches: (current.stitches + stitchesDelta).clamp(0, 999999).toInt(),
       rows: (current.rows + rowsDelta).clamp(0, 999999).toInt(),
@@ -84,7 +88,9 @@ class CrochetAppState extends ChangeNotifier {
 
   Future<void> undoCounter(String id) async {
     final history = _counterUndo[id];
-    if (history == null || history.isEmpty) {\n      return;\n    }
+    if (history == null || history.isEmpty) {
+      return;
+    }
     final previous = history.removeLast();
     final index = counters.indexWhere((item) => item.id == id);
     if (index < 0) return;
