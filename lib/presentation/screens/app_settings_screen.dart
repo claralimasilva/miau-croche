@@ -1,0 +1,169 @@
+// ignore_for_file: deprecated_member_use
+
+import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
+import '../../services/app_notifications.dart';
+import '../../services/app_updater.dart';
+
+class AppSettingsScreen extends StatefulWidget {
+  const AppSettingsScreen({super.key});
+
+  @override
+  State<AppSettingsScreen> createState() => _AppSettingsScreenState();
+}
+
+class _AppSettingsScreenState extends State<AppSettingsScreen> {
+  final _updater = AppUpdater();
+  ReleaseUpdate? _update;
+  bool _checking = false;
+  bool _downloading = false;
+  double _progress = 0;
+  String? _status;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _check(silent: true);
+  }
+
+  Future<void> _check({bool silent = false}) async {
+    if (_checking) return;
+    setState(() {
+      _checking = true;
+      _error = null;
+      if (!silent) _status = 'Verificando atualizações…';
+    });
+    try {
+      final update = await _updater.checkForUpdate();
+      if (!mounted) {
+      return;
+    }
+      setState(() {
+        _update = update;
+        _status = update == null
+            ? (silent ? null : 'O aplicativo já está atualizado.')
+            : null;
+      });
+    } catch (error) {
+      if (mounted && !silent) {
+        setState(() => _error = 'Não foi possível verificar: $error');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _checking = false);
+      }
+    }
+  }
+
+  Future<void> _install() async {
+    final update = _update;
+    if (update == null || _downloading) return;
+    setState(() {
+      _downloading = true;
+      _progress = 0;
+      _error = null;
+      _status = 'Baixando atualização…';
+    });
+    try {
+      await _updater.downloadAndInstall(
+        update,
+        onProgress: (value) {
+          if (mounted) {
+            setState(() => _progress = value);
+          }
+        },
+      );
+      if (mounted) {
+        setState(() => _status = 'Download validado. Confirme a instalação no Android.');
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _error = 'Não foi possível instalar a atualização: $error');
+      }
+    } finally {
+      if (mounted) setState(() => _downloading = false);
+    }
+  }
+
+  Future<void> _testNotification() async {
+    final enabled = await AppNotifications.requestPermission();
+    if (!mounted) return;
+    if (!enabled) {
+      setState(() => _error = 'Permita notificações para receber alertas. Confira também as configurações do Android.');
+      return;
+    }
+    await AppNotifications.showTestNotification();
+    if (mounted) {
+      setState(() => _status = 'Notificação de teste enviada.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Configurações')),
+        body: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            const Text('Atualizações', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: AppColors.ink)),
+            const SizedBox(height: 6),
+            const Text('O aplicativo consulta as Releases públicas do GitHub sem interromper seu uso.'),
+            const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (_update == null)
+                    const Text('Nenhuma atualização disponível.')
+                  else ...[
+                    Text('Versão ${_update!.version}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    if (_update!.notes.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(_update!.notes),
+                    ],
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: _downloading ? null : _install,
+                      icon: const Icon(Icons.download_rounded),
+                      label: Text(_downloading ? 'Baixando…' : 'Baixar e instalar'),
+                    ),
+                  ],
+                  if (_downloading) ...[
+                    const SizedBox(height: 12),
+                    LinearProgressIndicator(value: _progress == 0 ? null : _progress),
+                    Text('${(_progress * 100).round()}%'),
+                  ],
+                  OutlinedButton.icon(
+                    onPressed: _checking || _downloading ? null : () => _check(),
+                    icon: const Icon(Icons.refresh),
+                    label: Text(_checking ? 'Verificando…' : 'Verificar atualizações'),
+                  ),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 22),
+            const Text('Notificações', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: AppColors.ink)),
+            const SizedBox(height: 6),
+            const Text('O Miau Crochê usa um canal próprio com som e vibração. Você pode testar o alerta abaixo.'),
+            const SizedBox(height: 12),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.notifications_active_outlined, color: AppColors.pink),
+                title: const Text('Testar notificação'),
+                subtitle: const Text('O Android pode solicitar permissão para exibir notificações.'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _testNotification,
+              ),
+            ),
+            if (_status != null) ...[
+              const SizedBox(height: 12),
+              Text(_status!, style: const TextStyle(color: AppColors.ink)),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(_error!, style: const TextStyle(color: Colors.red)),
+            ],
+          ],
+        ),
+      );
+}

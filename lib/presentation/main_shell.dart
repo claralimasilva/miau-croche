@@ -1,8 +1,12 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'screens/app_settings_screen.dart';
+import '../services/app_notifications.dart';
+import '../services/app_updater.dart';
 
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
@@ -39,6 +43,37 @@ class _MainShellState extends State<MainShell> {
     super.initState();
     _state = CrochetAppState(widget.repository)..addListener(_refresh);
     _state.load();
+    unawaited(AppNotifications.initialize());
+    unawaited(_checkForUpdates());
+  }
+
+  Future<void> _checkForUpdates() async {
+    final update = await AppUpdater().checkSilently();
+    if (!mounted || update == null) {
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Atualização ${update.version} disponível'),
+        content: Text(update.notes.isEmpty
+            ? 'Uma nova versão do Miau Crochê está pronta para baixar.'
+            : update.notes),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Depois'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              unawaited(_openSettings());
+            },
+            child: const Text('Ver atualização'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _refresh() {
@@ -66,6 +101,11 @@ class _MainShellState extends State<MainShell> {
     return Scaffold(
       appBar: AppBar(
         actions: [
+          IconButton(
+            tooltip: 'Configurações',
+            onPressed: _openSettings,
+            icon: const Icon(Icons.settings_outlined),
+          ),
           IconButton(
             tooltip: 'Backup e transferência',
             onPressed: _manageBackup,
@@ -172,6 +212,12 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
+
+  Future<void> _openSettings() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => const AppSettingsScreen(),
+    ));
+  }
 
   Future<void> _manageBackup() async {
     await showModalBottomSheet<void>(
