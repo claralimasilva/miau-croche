@@ -89,11 +89,12 @@ class AppUpdater {
     );
   }
 
-  Future<void> checkSilently() async {
+  Future<ReleaseUpdate?> checkSilently() async {
     try {
-      await checkForUpdate();
+      return await checkForUpdate();
     } catch (_) {
       // A checagem automática nunca interrompe o uso do aplicativo.
+      return null;
     }
   }
 
