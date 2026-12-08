@@ -263,9 +263,11 @@ class _MainShellState extends State<MainShell> {
       if (picked == null || !mounted) {
         return;
       }
-      final backup = CrochetBackup.decode(
-        utf8.decode(await picked.readAsBytes()),
-      );
+      final backupBytes = await picked.readAsBytes();
+      if (!mounted) {
+        return;
+      }
+      final backup = CrochetBackup.decode(utf8.decode(backupBytes));
       final data = backup.data;
       final mode = await showDialog<bool>(
         context: context,
