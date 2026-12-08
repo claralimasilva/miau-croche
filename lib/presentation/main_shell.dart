@@ -3,6 +3,11 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:flutter/services.dart';
+
+import 'screens/app_settings_screen.dart';
+import '../services/app_notifications.dart';
+import '../services/app_updater.dart';
 
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
@@ -39,6 +44,8 @@ class _MainShellState extends State<MainShell> {
     super.initState();
     _state = CrochetAppState(widget.repository)..addListener(_refresh);
     _state.load();
+    AppNotifications.initialize();
+    AppUpdater().checkSilently();
   }
 
   void _refresh() {
@@ -66,6 +73,11 @@ class _MainShellState extends State<MainShell> {
     return Scaffold(
       appBar: AppBar(
         actions: [
+          IconButton(
+            tooltip: 'Configurações',
+            onPressed: _openSettings,
+            icon: const Icon(Icons.settings_outlined),
+          ),
           IconButton(
             tooltip: 'Backup e transferência',
             onPressed: _manageBackup,
@@ -172,6 +184,12 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
+
+  Future<void> _openSettings() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => const AppSettingsScreen(),
+    ));
+  }
 
   Future<void> _manageBackup() async {
     await showModalBottomSheet<void>(
