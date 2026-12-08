@@ -49,7 +49,9 @@ class _MainShellState extends State<MainShell> {
 
   Future<void> _checkForUpdates() async {
     final update = await AppUpdater().checkSilently();
-    if (!mounted || update == null) return;
+    if (!mounted || update == null) {
+      return;
+    }
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
