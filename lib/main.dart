@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -95,8 +94,8 @@ class _MainShellState extends State<MainShell> {
 
   void _changeCounter({int stitches = 0, int rows = 0}) {
     setState(() {
-      _stitches = (_stitches + stitches).clamp(0, 999999);
-      _rows = (_rows + rows).clamp(0, 999999);
+      _stitches = (_stitches + stitches).clamp(0, 999999).toInt();
+      _rows = (_rows + rows).clamp(0, 999999).toInt();
     });
     _save();
   }
