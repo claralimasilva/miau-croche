@@ -2,18 +2,45 @@ name: Android APK
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
     branches: [main]
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   build:
     name: Build release APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Prepare automatic release tag
+        id: release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$(python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          content = Path("pubspec.yaml").read_text()
+          match = re.search(r"(?m)^version:\s*['\\"]?([^+'\\"\\s]+)", content)
+          if not match:
+              raise SystemExit("Could not read app version from pubspec.yaml.")
+          print(f"v{match.group(1)}")
+          PY
+          )"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+            echo "Tag $tag already exists; skipping release publication."
+          else
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+            echo "Prepared automatic release $tag."
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -113,9 +140,11 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.release.outputs.should_publish == 'true'
+        uses: softprops/action-gh-release@v3
         with:
+          tag_name: ${{ steps.release.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           generate_release_notes: true
           files: |
             build/app/outputs/flutter-apk/app-release.apk
