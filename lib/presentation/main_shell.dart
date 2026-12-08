@@ -1,14 +1,17 @@
 // ignore_for_file: deprecated_member_use
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../core/theme/app_theme.dart';
 import '../data/crochet_repository.dart';
+import '../data/backup_service.dart';
 import '../domain/models.dart';
 import 'app_state.dart';
 import 'screens/counter_screen.dart';
@@ -61,6 +64,13 @@ class _MainShellState extends State<MainShell> {
             : _state.counters.first.id);
     return Scaffold(
       appBar: AppBar(
+        actions: [
+          IconButton(
+            tooltip: 'Backup e transferência',
+            onPressed: _manageBackup,
+            icon: const Icon(Icons.backup_outlined),
+          ),
+        ],
         title: Row(
           children: [
             Container(
@@ -159,6 +169,181 @@ class _MainShellState extends State<MainShell> {
         ],
       ),
     );
+  }
+
+
+  Future<void> _manageBackup() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Backup e transferência', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              const Text('Exporte seus dados para guardar ou transferir para outro celular.'),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () {
+                  Navigator.pop(sheetContext);
+                  _exportBackup();
+                },
+                icon: const Icon(Icons.file_upload_outlined),
+                label: const Text('Exportar backup'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(sheetContext);
+                  _importBackup();
+                },
+                icon: const Icon(Icons.file_download_outlined),
+                label: const Text('Importar backup'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _exportBackup() async {
+    try {
+      final data = _state.createBackupSnapshot();
+      final imagePaths = <String>{
+        for (final project in data.projects) ...project.imagePaths,
+        for (final recipe in data.recipes) ...recipe.imagePaths,
+      };
+      final images = <String, List<int>>{};
+      for (final path in imagePaths) {
+        if (path.startsWith('http://') || path.startsWith('https://')) continue;
+        final file = File(path);
+        if (await file.exists()) {
+          images[path] = await file.readAsBytes();
+        }
+      }
+      final backup = CrochetBackup(
+        data: data,
+        createdAt: DateTime.now(),
+        images: images,
+      );
+      final bytes = Uint8List.fromList(backup.encode().codeUnits);
+      final saved = await FilePicker.platform.saveFile(
+        dialogTitle: 'Salvar backup do Miau Crochê',
+        fileName: 'miau-croche-backup-${DateTime.now().toIso8601String().substring(0, 10)}.json',
+        bytes: bytes,
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+      );
+      if (!mounted || saved == null) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Backup exportado com ${data.projects.length} projetos, ${data.recipes.length} receitas e ${images.length} imagens.')),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Falha ao exportar backup: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _importBackup() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        dialogTitle: 'Selecionar backup do Miau Crochê',
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+        withData: true,
+      );
+      if (result == null || result.files.single.bytes == null || !mounted) return;
+      final backup = CrochetBackup.decode(
+        String.fromCharCodes(result.files.single.bytes!),
+      );
+      final data = backup.data;
+      final mode = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Conferir backup'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Criado em: ${backup.createdAt.toLocal()}'),
+              const SizedBox(height: 12),
+              Text('• ${data.projects.length} projetos'),
+              Text('• ${data.recipes.length} receitas'),
+              Text('• ${data.counters.length} contadores'),
+              Text('• ${data.sessions.length} sessões no histórico'),
+              Text('• ${backup.imageCount} imagens incluídas'),
+              const SizedBox(height: 12),
+              const Text('Substituir apaga os dados atuais. Mesclar mantém os registros existentes e atualiza os que tiverem o mesmo identificador.'),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar')),
+            OutlinedButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Mesclar')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Substituir tudo')),
+          ],
+        ),
+      );
+      if (mode == null || !mounted) return;
+
+      final appDirectory = await getApplicationDocumentsDirectory();
+      final imageDirectory = Directory(p.join(appDirectory.path, 'miau_croche', 'images'));
+      await imageDirectory.create(recursive: true);
+      final restoredPaths = <String, String>{};
+      for (final entry in backup.images.entries) {
+        final extension = p.extension(entry.key).isEmpty ? '.jpg' : p.extension(entry.key);
+        final destination = File(p.join(
+          imageDirectory.path,
+          'backup-${DateTime.now().microsecondsSinceEpoch}-${restoredPaths.length}$extension',
+        ));
+        await destination.writeAsBytes(entry.value, flush: true);
+        restoredPaths[entry.key] = destination.path;
+      }
+      String remap(String path) => restoredPaths[path] ?? path;
+      final restoredData = CrochetAppData(
+        stitches: data.stitches,
+        rows: data.rows,
+        elapsedSeconds: data.elapsedSeconds,
+        projects: data.projects.map((item) => CrochetProject(
+          id: item.id, name: item.name, createdAt: item.createdAt,
+          description: item.description, recipeId: item.recipeId, status: item.status,
+          startedAt: item.startedAt, targetDate: item.targetDate, completedAt: item.completedAt,
+          imagePaths: item.imagePaths.map(remap).toList(),
+        )).toList(),
+        recipes: data.recipes.map((item) => CrochetRecipe(
+          id: item.id, title: item.title, description: item.description,
+          materials: item.materials, yarn: item.yarn, yarnQuantity: item.yarnQuantity,
+          hook: item.hook, gauge: item.gauge, instructions: item.instructions,
+          imagePaths: item.imagePaths.map(remap).toList(), isFavorite: item.isFavorite,
+        )).toList(),
+        counters: data.counters,
+        sessions: data.sessions,
+      );
+      await _state.restoreBackup(restoredData, merge: mode);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(mode ? 'Backup mesclado com sucesso.' : 'Backup restaurado com sucesso.')),
+        );
+      }
+    } on FormatException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Backup inválido ou incompatível: ${error.message}')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Falha ao importar backup. Os dados atuais foram preservados: $error')),
+        );
+      }
+    }
   }
 
   Future<void> _createCounter() async {
