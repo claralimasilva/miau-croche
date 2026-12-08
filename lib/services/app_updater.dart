@@ -154,7 +154,7 @@ class AppUpdater {
       type: 'application/vnd.android.package-archive',
     );
     if (result.type != ResultType.done) {
-      throw PlatformException(
+      throw const PlatformException(
         code: 'INSTALLER_OPEN_FAILED',
         message: result.message,
       );
