@@ -136,7 +136,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: flutter build apk --release
       - name: Name APK for distribution
-        run: cp build/app/outputs/flutter-apk/miau-croche.apk build/app/outputs/flutter-apk/miau-croche.apk
+        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/miau-croche.apk
       - name: Generate SHA-256 checksum
         run: sha256sum build/app/outputs/flutter-apk/miau-croche.apk > build/app/outputs/flutter-apk/miau-croche.apk.sha256
       - uses: actions/upload-artifact@v4
