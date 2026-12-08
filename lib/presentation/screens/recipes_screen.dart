@@ -1,4 +1,6 @@
-// ignore_for_file: deprecated_member_use, prefer_const_constructors\n\nimport 'package:flutter/material.dart';
+// ignore_for_file: deprecated_member_use, prefer_const_constructors
+
+import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../domain/models.dart';
