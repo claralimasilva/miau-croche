@@ -12,6 +12,7 @@ class CrochetAppData {
     this.projects = const [],
     this.recipes = const [],
     this.counters = const [],
+    this.sessions = const [],
   });
 
   final int stitches;
@@ -20,6 +21,7 @@ class CrochetAppData {
   final List<CrochetProject> projects;
   final List<CrochetRecipe> recipes;
   final List<CrochetCounter> counters;
+  final List<WorkSession> sessions;
 }
 
 abstract interface class CrochetRepository {
@@ -29,6 +31,7 @@ abstract interface class CrochetRepository {
   Future<void> saveProjects(List<CrochetProject> projects);
   Future<void> saveRecipes(List<CrochetRecipe> recipes);
   Future<void> saveCrochetCounters(List<CrochetCounter> counters);
+  Future<void> saveSessions(List<WorkSession> sessions);
 }
 
 class LocalCrochetRepository implements CrochetRepository {
@@ -41,6 +44,7 @@ class LocalCrochetRepository implements CrochetRepository {
   static const _rowsKey = 'miau_croche.rows.v1';
   static const _secondsKey = 'miau_croche.seconds.v1';
   static const _countersKey = 'miau_croche.counters.v1';
+  static const _sessionsKey = 'miau_croche.sessions.v1';
 
   SharedPreferences? _preferences;
   Future<SharedPreferences> get _prefs async =>
@@ -55,6 +59,7 @@ class LocalCrochetRepository implements CrochetRepository {
     final rows = prefs.getInt(_rowsKey) ?? prefs.getInt('rows') ?? 0;
     final seconds = prefs.getInt(_secondsKey) ?? prefs.getInt('seconds') ?? 0;
     final counters = _readCounters(prefs, stitches, rows);
+    final sessions = _readSessions(prefs);
     if (!prefs.containsKey(_countersKey) && counters.isNotEmpty) {
       await saveCrochetCounters(counters);
     }
@@ -79,6 +84,7 @@ class LocalCrochetRepository implements CrochetRepository {
       projects: projects,
       recipes: recipes,
       counters: counters,
+      sessions: sessions,
     );
   }
 
@@ -124,6 +130,29 @@ class LocalCrochetRepository implements CrochetRepository {
         .entries
         .map((e) => CrochetRecipe(id: 'legacy-recipe-${e.key}', title: e.value))
         .toList();
+  }
+
+  List<WorkSession> _readSessions(SharedPreferences prefs) {
+    final raw = prefs.getString(_sessionsKey);
+    if (raw == null) return [];
+    try {
+      return (jsonDecode(raw) as List)
+          .map((item) => WorkSession.fromJson(item as Map<String, dynamic>))
+          .toList();
+    } on FormatException {
+      return [];
+    } on TypeError {
+      return [];
+    }
+  }
+
+  @override
+  Future<void> saveSessions(List<WorkSession> sessions) async {
+    final prefs = await _prefs;
+    await prefs.setString(
+      _sessionsKey,
+      jsonEncode(sessions.map((session) => session.toJson()).toList()),
+    );
   }
 
   List<CrochetCounter> _readCounters(SharedPreferences prefs, int stitches, int rows) {
