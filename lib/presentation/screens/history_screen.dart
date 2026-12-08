@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -64,7 +66,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               const SizedBox(height: 12),
               if (active == null) ...[
                 DropdownButtonFormField<String?>(
-                  value: _projectId,
+                  initialValue: _projectId,
                   decoration: const InputDecoration(labelText: 'Projeto'),
                   items: [
                     const DropdownMenuItem<String?>(value: null, child: Text('Sem projeto')),
