@@ -70,10 +70,22 @@ class LocalCrochetRepository implements CrochetRepository {
     await prefs.setInt(_stitchesKey, stitches);
     await prefs.setInt(_rowsKey, rows);
   }
+
   @override
-  Future<void> saveElapsedSeconds(int seconds) async => (await _prefs).setInt(_secondsKey, seconds);
+  Future<void> saveElapsedSeconds(int seconds) async {
+    final prefs = await _prefs;
+    await prefs.setInt(_secondsKey, seconds);
+  }
+
   @override
-  Future<void> saveProjects(List<CrochetProject> projects) async => (await _prefs).setString(_projectsKey, jsonEncode(projects.map((e) => e.toJson()).toList()));
+  Future<void> saveProjects(List<CrochetProject> projects) async {
+    final prefs = await _prefs;
+    await prefs.setString(_projectsKey, jsonEncode(projects.map((e) => e.toJson()).toList()));
+  }
+
   @override
-  Future<void> saveRecipes(List<CrochetRecipe> recipes) async => (await _prefs).setString(_recipesKey, jsonEncode(recipes.map((e) => e.toJson()).toList()));
+  Future<void> saveRecipes(List<CrochetRecipe> recipes) async {
+    final prefs = await _prefs;
+    await prefs.setString(_recipesKey, jsonEncode(recipes.map((e) => e.toJson()).toList()));
+  }
 }

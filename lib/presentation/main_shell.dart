@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_theme.dart';
 import '../data/crochet_repository.dart';
-import '../domain/models.dart';
 import 'app_state.dart';
 import 'widgets.dart';
 
@@ -57,12 +56,10 @@ class _MainShellState extends State<MainShell> {
       ]);
 
   Widget _collection({required bool projects}) {
-    final projectItems = _state.projects;
-    final recipeItems = _state.recipes;
     final title = projects ? 'Seus projetos' : 'Receitas';
     final subtitle = projects ? 'Acompanhe cada peça do começo ao acabamento.' : 'Guarde suas receitas e instruções favoritas.';
     final icon = projects ? Icons.shopping_bag_outlined : Icons.menu_book_outlined;
-    final items = projects ? projectItems.map((e) => (id: e.id, label: e.name)).toList() : recipeItems.map((e) => (id: e.id, label: e.title)).toList();
+    final items = projects ? _state.projects.map((e) => (id: e.id, label: e.name)).toList() : _state.recipes.map((e) => (id: e.id, label: e.title)).toList();
     return ListView(padding: const EdgeInsets.all(20), children: [
       Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.ink)), const SizedBox(height: 6), Text(subtitle, style: const TextStyle(color: Colors.black54)), const SizedBox(height: 18),
       FilledButton.icon(onPressed: () => _addItem(projects), icon: const Icon(Icons.add), label: const Text('Adicionar'), style: FilledButton.styleFrom(backgroundColor: AppColors.pink, foregroundColor: Colors.white)), const SizedBox(height: 12),
