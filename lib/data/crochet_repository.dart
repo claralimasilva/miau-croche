@@ -5,7 +5,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../domain/models.dart';
 
 class CrochetAppData {
-  const CrochetAppData({this.stitches = 0, this.rows = 0, this.elapsedSeconds = 0, this.projects = const [], this.recipes = const []});
+  const CrochetAppData({
+    this.stitches = 0,
+    this.rows = 0,
+    this.elapsedSeconds = 0,
+    this.projects = const [],
+    this.recipes = const [],
+  });
+
   final int stitches;
   final int rows;
   final int elapsedSeconds;
@@ -22,14 +29,18 @@ abstract interface class CrochetRepository {
 }
 
 class LocalCrochetRepository implements CrochetRepository {
-  LocalCrochetRepository({SharedPreferences? preferences}) : _preferences = preferences;
+  LocalCrochetRepository({SharedPreferences? preferences})
+      : _preferences = preferences;
+
   static const _projectsKey = 'miau_croche.projects.v1';
   static const _recipesKey = 'miau_croche.recipes.v1';
   static const _stitchesKey = 'miau_croche.stitches.v1';
   static const _rowsKey = 'miau_croche.rows.v1';
   static const _secondsKey = 'miau_croche.seconds.v1';
+
   SharedPreferences? _preferences;
-  Future<SharedPreferences> get _prefs async => _preferences ??= await SharedPreferences.getInstance();
+  Future<SharedPreferences> get _prefs async =>
+      _preferences ??= await SharedPreferences.getInstance();
 
   @override
   Future<CrochetAppData> load() async {
@@ -39,29 +50,71 @@ class LocalCrochetRepository implements CrochetRepository {
     final stitches = prefs.getInt(_stitchesKey) ?? prefs.getInt('stitches') ?? 0;
     final rows = prefs.getInt(_rowsKey) ?? prefs.getInt('rows') ?? 0;
     final seconds = prefs.getInt(_secondsKey) ?? prefs.getInt('seconds') ?? 0;
-    if (!prefs.containsKey(_projectsKey) && prefs.containsKey('projects')) await saveProjects(projects);
-    if (!prefs.containsKey(_recipesKey) && prefs.containsKey('recipes')) await saveRecipes(recipes);
-    if (!prefs.containsKey(_stitchesKey) || !prefs.containsKey(_rowsKey)) await saveCounters(stitches: stitches, rows: rows);
-    if (!prefs.containsKey(_secondsKey)) await saveElapsedSeconds(seconds);
-    return CrochetAppData(stitches: stitches, rows: rows, elapsedSeconds: seconds, projects: projects, recipes: recipes);
+
+    if (!prefs.containsKey(_projectsKey) && prefs.containsKey('projects')) {
+      await saveProjects(projects);
+    }
+    if (!prefs.containsKey(_recipesKey) && prefs.containsKey('recipes')) {
+      await saveRecipes(recipes);
+    }
+    if (!prefs.containsKey(_stitchesKey) || !prefs.containsKey(_rowsKey)) {
+      await saveCounters(stitches: stitches, rows: rows);
+    }
+    if (!prefs.containsKey(_secondsKey)) {
+      await saveElapsedSeconds(seconds);
+    }
+
+    return CrochetAppData(
+      stitches: stitches,
+      rows: rows,
+      elapsedSeconds: seconds,
+      projects: projects,
+      recipes: recipes,
+    );
   }
 
   List<CrochetProject> _readProjects(SharedPreferences prefs) {
     final raw = prefs.getString(_projectsKey);
     if (raw != null) {
-      try { return (jsonDecode(raw) as List).map((e) => CrochetProject.fromJson(e as Map<String, dynamic>)).toList(); }
-      on FormatException { return []; } on TypeError { return []; }
+      try {
+        return (jsonDecode(raw) as List)
+            .map((e) => CrochetProject.fromJson(e as Map<String, dynamic>))
+            .toList();
+      } on FormatException {
+        return [];
+      } on TypeError {
+        return [];
+      }
     }
-    return (prefs.getStringList('projects') ?? []).asMap().entries.map((e) => CrochetProject(id: 'legacy-project-${e.key}', name: e.value, createdAt: DateTime.fromMillisecondsSinceEpoch(0))).toList();
+    return (prefs.getStringList('projects') ?? [])
+        .asMap()
+        .entries
+        .map((e) => CrochetProject(
+              id: 'legacy-project-${e.key}',
+              name: e.value,
+              createdAt: DateTime.fromMillisecondsSinceEpoch(0),
+            ))
+        .toList();
   }
 
   List<CrochetRecipe> _readRecipes(SharedPreferences prefs) {
     final raw = prefs.getString(_recipesKey);
     if (raw != null) {
-      try { return (jsonDecode(raw) as List).map((e) => CrochetRecipe.fromJson(e as Map<String, dynamic>)).toList(); }
-      on FormatException { return []; } on TypeError { return []; }
+      try {
+        return (jsonDecode(raw) as List)
+            .map((e) => CrochetRecipe.fromJson(e as Map<String, dynamic>))
+            .toList();
+      } on FormatException {
+        return [];
+      } on TypeError {
+        return [];
+      }
     }
-    return (prefs.getStringList('recipes') ?? []).asMap().entries.map((e) => CrochetRecipe(id: 'legacy-recipe-${e.key}', title: e.value)).toList();
+    return (prefs.getStringList('recipes') ?? [])
+        .asMap()
+        .entries
+        .map((e) => CrochetRecipe(id: 'legacy-recipe-${e.key}', title: e.value))
+        .toList();
   }
 
   @override
@@ -80,12 +133,18 @@ class LocalCrochetRepository implements CrochetRepository {
   @override
   Future<void> saveProjects(List<CrochetProject> projects) async {
     final prefs = await _prefs;
-    await prefs.setString(_projectsKey, jsonEncode(projects.map((e) => e.toJson()).toList()));
+    await prefs.setString(
+      _projectsKey,
+      jsonEncode(projects.map((e) => e.toJson()).toList()),
+    );
   }
 
   @override
   Future<void> saveRecipes(List<CrochetRecipe> recipes) async {
     final prefs = await _prefs;
-    await prefs.setString(_recipesKey, jsonEncode(recipes.map((e) => e.toJson()).toList()));
+    await prefs.setString(
+      _recipesKey,
+      jsonEncode(recipes.map((e) => e.toJson()).toList()),
+    );
   }
 }
