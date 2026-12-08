@@ -1,7 +1,7 @@
 name: miau_croche
 description: Organizador de projetos, receitas e contagem de pontos de crochê.
 publish_to: 'none'
-version: 1.0.1+2
+version: 1.0.2+3
 
 environment:
   sdk: '>=3.10.0 <4.0.0'
