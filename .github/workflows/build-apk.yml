@@ -34,7 +34,7 @@ jobs:
       - name: Generate Gradle wrapper
         run: |
           mkdir -p /tmp/gradle-wrapper-generator
-          printf 'rootProject.name = "wrapper-generator"\\n' > /tmp/gradle-wrapper-generator/settings.gradle
+          printf 'rootProject.name = "wrapper-generator"\n' > /tmp/gradle-wrapper-generator/settings.gradle
           printf '' > /tmp/gradle-wrapper-generator/build.gradle
           gradle -p /tmp/gradle-wrapper-generator wrapper --gradle-version 9.5.0
           mkdir -p android/gradle/wrapper
