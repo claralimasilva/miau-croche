@@ -1,4 +1,4 @@
-// ignore_for_file: deprecated_member_use
+// ignore_for_file: deprecated_member_use, prefer_const_constructors, unnecessary_const
 
 import 'package:flutter/material.dart';
 
