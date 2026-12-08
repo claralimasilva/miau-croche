@@ -316,7 +316,6 @@ class CrochetAppState extends ChangeNotifier {
   @override
   void dispose() {
     _ticker?.cancel();
-    _persistTime();
     super.dispose();
   }
 }
