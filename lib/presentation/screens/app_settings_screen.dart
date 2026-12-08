@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/app_notifications.dart';
@@ -64,9 +66,13 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           if (mounted) setState(() => _progress = value);
         },
       );
-      if (mounted) setState(() => _status = 'Download validado. Confirme a instalação no Android.');
+      if (mounted) {
+        setState(() => _status = 'Download validado. Confirme a instalação no Android.');
+      }
     } catch (error) {
-      if (mounted) setState(() => _error = 'Não foi possível instalar a atualização: $error');
+      if (mounted) {
+        setState(() => _error = 'Não foi possível instalar a atualização: $error');
+      }
     } finally {
       if (mounted) setState(() => _downloading = false);
     }
