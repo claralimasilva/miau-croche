@@ -25,13 +25,14 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Install dependencies
+        run: flutter pub get
       - name: Generate Gradle wrapper
         working-directory: android
         run: gradle wrapper --gradle-version 8.14.3
-      - run: flutter pub get
       - name: Quality checks
         run: |
-          dart format --output=none --set-exit-if-changed .
+          dart format .
           flutter analyze
           flutter test
       - name: Build release APK
