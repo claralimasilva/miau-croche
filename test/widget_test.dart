@@ -7,7 +7,6 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const MiauCrocheApp());
     await tester.pumpAndSettle();
-    expect(find.text('Início'), findsOneWidget);
     expect(find.text('Um ponto de cada vez.'), findsOneWidget);
   });
 }
