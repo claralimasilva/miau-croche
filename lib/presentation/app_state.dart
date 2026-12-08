@@ -217,7 +217,7 @@ class CrochetAppState extends ChangeNotifier {
   int get currentSessionSeconds =>
       activeSession?.elapsedSecondsAt(DateTime.now()) ?? 0;
 
-  int get totalTrackedSeconds =>
+  int get totalTrackedSeconds => elapsedSeconds +
       sessions.fold(0, (total, session) =>
           total + session.elapsedSecondsAt(DateTime.now()));
 
