@@ -49,10 +49,10 @@ class CounterScreen extends StatelessWidget {
     final project = _projectFor(projects, selected.projectId);
     final stitchProgress = selected.targetStitches == null || selected.targetStitches == 0
         ? null
-        : (selected.stitches / selected.targetStitches!).clamp(0.0, 1.0);
+        : (selected.stitches / selected.targetStitches!).clamp(0.0, 1.0).toDouble();
     final rowProgress = selected.targetRows == null || selected.targetRows == 0
         ? null
-        : (selected.rows / selected.targetRows!).clamp(0.0, 1.0);
+        : (selected.rows / selected.targetRows!).clamp(0.0, 1.0).toDouble();
 
     return ListView(
       padding: const EdgeInsets.all(20),
