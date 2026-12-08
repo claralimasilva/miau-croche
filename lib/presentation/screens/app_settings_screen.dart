@@ -86,7 +86,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
       return;
     }
     await AppNotifications.showTestNotification();
-    if (mounted) setState(() => _status = 'Notificação de teste enviada.');
+    if (mounted) {
+      setState(() => _status = 'Notificação de teste enviada.');
+    }
   }
 
   @override
