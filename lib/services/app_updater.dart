@@ -110,7 +110,7 @@ class AppUpdater {
     if (checksumResponse.statusCode != 200) {
       throw HttpException('Não foi possível obter o checksum da atualização.');
     }
-    final expectedHash = checksumResponse.body.trim().split(RegExp(r'\s+')).first.toLowerCase();
+    final expectedHash = checksumResponse.body.trim().split(const RegExp(r'\s+')).first.toLowerCase();
     if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(expectedHash)) {
       throw const FormatException('Arquivo de checksum inválido.');
     }
@@ -155,7 +155,7 @@ class AppUpdater {
       type: 'application/vnd.android.package-archive',
     );
     if (result.type != ResultType.done) {
-      throw const PlatformException(
+      throw PlatformException(
         code: 'INSTALLER_OPEN_FAILED',
         message: result.message,
       );
