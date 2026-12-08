@@ -32,8 +32,16 @@ jobs:
           echo "flutter.sdk=$FLUTTER_ROOT" > android/local.properties
           echo "sdk.dir=$ANDROID_HOME" >> android/local.properties
       - name: Generate Gradle wrapper
-        working-directory: android
-        run: gradle wrapper --gradle-version 9.5.0
+        run: |
+          mkdir -p /tmp/gradle-wrapper-generator
+          printf 'rootProject.name = "wrapper-generator"\\n' > /tmp/gradle-wrapper-generator/settings.gradle
+          printf '' > /tmp/gradle-wrapper-generator/build.gradle
+          gradle -p /tmp/gradle-wrapper-generator wrapper --gradle-version 9.5.0
+          mkdir -p android/gradle/wrapper
+          cp /tmp/gradle-wrapper-generator/gradlew android/gradlew
+          cp /tmp/gradle-wrapper-generator/gradlew.bat android/gradlew.bat
+          cp /tmp/gradle-wrapper-generator/gradle/wrapper/* android/gradle/wrapper/
+          chmod +x android/gradlew
       - name: Quality checks
         run: |
           set +e
