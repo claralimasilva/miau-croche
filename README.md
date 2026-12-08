@@ -23,3 +23,11 @@ flutter run
 ```
 
 O Miau Crochê é um projeto independente. Não compartilha banco de dados, identificador Android, chaves de assinatura ou pipeline de publicação com o Miau Remédios.
+
+## Organização do código
+
+- `lib/domain`: modelos e regras centrais do domínio.
+- `lib/data`: contratos e implementação de persistência.
+- `lib/core`: tema e recursos compartilhados.
+- `lib/presentation`: estado, navegação, telas e componentes de interface.
+
