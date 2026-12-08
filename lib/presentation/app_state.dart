@@ -50,8 +50,12 @@ class CrochetAppState extends ChangeNotifier {
   }
 
   Future<void> addCounter(CrochetCounter counter) async {
-    if (counter.name.trim().isEmpty) throw ArgumentError('Informe um nome para o contador.');
-    if (counters.any((item) => item.id == counter.id)) throw ArgumentError('Já existe um contador com esse identificador.');
+    if (counter.name.trim().isEmpty) {
+      throw ArgumentError('Informe um nome para o contador.');
+    }
+    if (counters.any((item) => item.id == counter.id)) {
+      throw ArgumentError('Já existe um contador com esse identificador.');
+    }
     counters = [...counters, counter];
     await _persistCounterChanges();
   }
@@ -62,7 +66,9 @@ class CrochetAppState extends ChangeNotifier {
   }
 
   Future<void> removeCounter(String id) async {
-    if (counters.length <= 1) throw StateError('Mantenha pelo menos um contador.');
+    if (counters.length <= 1) {
+      throw StateError('Mantenha pelo menos um contador.');
+    }
     counters = counters.where((item) => item.id != id).toList();
     _counterUndo.remove(id);
     await _persistCounterChanges();
@@ -93,14 +99,18 @@ class CrochetAppState extends ChangeNotifier {
     }
     final previous = history.removeLast();
     final index = counters.indexWhere((item) => item.id == id);
-    if (index < 0) return;
+    if (index < 0) {
+      return;
+    }
     counters = [...counters]..[index] = previous;
     await _persistCounterChanges();
   }
 
   Future<void> resetCounter(String id) async {
     final index = counters.indexWhere((item) => item.id == id);
-    if (index < 0) return;
+    if (index < 0) {
+      return;
+    }
     final current = counters[index];
     _counterUndo.putIfAbsent(id, () => <CrochetCounter>[]).add(current);
     counters = [...counters]..[index] = current.copyWith(stitches: 0, rows: 0);
