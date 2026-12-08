@@ -17,7 +17,7 @@ import java.security.MessageDigest
 class MainActivity : FlutterActivity() {
     private var notificationPermissionResult: MethodChannel.Result? = null
     private val channelName = "com.clara.miaucroche/app"
-    private val notificationChannelId = "miau_croche_alerts_v1"
+    private val notificationChannelId = "miau_croche_alerts_v2"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -115,7 +115,7 @@ class MainActivity : FlutterActivity() {
                 .setVibrate(longArrayOf(0, 250, 150, 250))
         }
         notification
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_stat_paw)
             .setContentTitle("Miau Crochê")
             .setContentText("Este é um alerta de teste.")
             .setAutoCancel(true)
