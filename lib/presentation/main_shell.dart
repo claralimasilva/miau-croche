@@ -53,9 +53,11 @@ class _MainShellState extends State<MainShell> {
   @override
   Widget build(BuildContext context) {
     const titles = ['Início', 'Contador', 'Projetos', 'Receitas'];
-    final selectedCounterId = _selectedCounterId != null && _state.counters.any((item) => item.id == _selectedCounterId)
-        ? _selectedCounterId!
-        : _state.counters.first.id;
+    final selectedCounterId = _state.counters.isEmpty
+        ? ''
+        : (_selectedCounterId != null && _state.counters.any((item) => item.id == _selectedCounterId)
+            ? _selectedCounterId!
+            : _state.counters.first.id);
     return Scaffold(
       appBar: AppBar(
         title: Row(
