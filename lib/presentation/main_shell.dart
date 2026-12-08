@@ -469,8 +469,7 @@ class _MainShellState extends State<MainShell> {
       );
       await File(picked.path).copy(destination.path);
       final references = _lines(controller.text)..add(destination.path);
-      controller.text = references.join('
-');
+      controller.text = references.join('\n');
       updateDialog(() {});
     } catch (error) {
       if (mounted) {
@@ -484,8 +483,7 @@ class _MainShellState extends State<MainShell> {
   Future<void> _editProject([CrochetProject? existing]) async {
     final name = TextEditingController(text: existing?.name ?? '');
     final description = TextEditingController(text: existing?.description ?? '');
-    final images = TextEditingController(text: existing?.imagePaths.join('
-') ?? '');
+    final images = TextEditingController(text: existing?.imagePaths.join('\n') ?? '');
     var status = existing?.status ?? 'Em andamento';
     var recipeId = existing?.recipeId;
     var startedAt = existing?.startedAt;
@@ -642,16 +640,13 @@ class _MainShellState extends State<MainShell> {
   Future<void> _editRecipe([CrochetRecipe? existing]) async {
     final title = TextEditingController(text: existing?.title ?? '');
     final description = TextEditingController(text: existing?.description ?? '');
-    final materials = TextEditingController(text: existing?.materials.join('
-') ?? '');
+    final materials = TextEditingController(text: existing?.materials.join('\n') ?? '');
     final yarn = TextEditingController(text: existing?.yarn ?? '');
     final yarnQuantity = TextEditingController(text: existing?.yarnQuantity ?? '');
     final hook = TextEditingController(text: existing?.hook ?? '');
     final gauge = TextEditingController(text: existing?.gauge ?? '');
-    final instructions = TextEditingController(text: existing?.instructions.join('
-') ?? '');
-    final images = TextEditingController(text: existing?.imagePaths.join('
-') ?? '');
+    final instructions = TextEditingController(text: existing?.instructions.join('\n') ?? '');
+    final images = TextEditingController(text: existing?.imagePaths.join('\n') ?? '');
     var favorite = existing?.isFavorite ?? false;
     final formKey = GlobalKey<FormState>();
 
@@ -766,8 +761,7 @@ class _MainShellState extends State<MainShell> {
 }
 
 List<String> _lines(String value) => value
-    .split('
-')
+    .split('\n')
     .map((line) => line.trim())
     .where((line) => line.isNotEmpty)
     .toList();
