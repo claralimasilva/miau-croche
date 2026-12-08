@@ -1,10 +1,9 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:flutter/services.dart';
-
 import 'screens/app_settings_screen.dart';
 import '../services/app_notifications.dart';
 import '../services/app_updater.dart';
@@ -44,8 +43,8 @@ class _MainShellState extends State<MainShell> {
     super.initState();
     _state = CrochetAppState(widget.repository)..addListener(_refresh);
     _state.load();
-    AppNotifications.initialize();
-    AppUpdater().checkSilently();
+    unawaited(AppNotifications.initialize());
+    unawaited(AppUpdater().checkSilently());
   }
 
   void _refresh() {
