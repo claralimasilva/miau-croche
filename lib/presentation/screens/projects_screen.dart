@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -92,8 +94,8 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                     if (value == 'delete') widget.onDelete(project.id);
                   },
                   itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'edit', child: Text('Editar')),
-                    PopupMenuItem(value: 'delete', child: Text('Excluir')),
+                    const PopupMenuItem(value: 'edit', child: Text('Editar')),
+                    const PopupMenuItem(value: 'delete', child: Text('Excluir')),
                   ],
                 ),
                 onTap: () => widget.onEdit(project),
