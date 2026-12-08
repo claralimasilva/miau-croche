@@ -153,7 +153,7 @@ class WorkSession {
     final liveSeconds = isRunning
         ? now.difference(resumedAt!).inSeconds
         : 0;
-    return (durationSeconds + liveSeconds).clamp(0, 1 << 31);
+    return (durationSeconds + liveSeconds).clamp(0, 1 << 31).toInt();
   }
 
   WorkSession pause(DateTime now) {
