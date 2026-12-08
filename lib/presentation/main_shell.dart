@@ -98,6 +98,8 @@ class _MainShellState extends State<MainShell> {
                   projects: _state.projects,
                   timeLabel: _state.timeLabel,
                   isRunning: _state.isRunning,
+                  hasActiveSession: _state.activeSession != null,
+                  onFinishTimer: _state.finishSession,
                   onSelectCounter: (id) => setState(() => _selectedCounterId = id),
                   onAddCounter: _createCounter,
                   onIncrementStitch: () => _state.adjustCounter(selectedCounterId, stitchesDelta: 1),
