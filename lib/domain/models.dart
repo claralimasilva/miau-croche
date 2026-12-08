@@ -129,14 +129,88 @@ class CrochetCounter {
 }
 
 class WorkSession {
-  const WorkSession({required this.id, required this.startedAt, required this.durationSeconds, this.projectId, this.endedAt});
+  const WorkSession({
+    required this.id,
+    required this.startedAt,
+    this.projectId,
+    this.endedAt,
+    this.resumedAt,
+    this.durationSeconds = 0,
+  });
+
   final String id;
   final String? projectId;
   final DateTime startedAt;
   final DateTime? endedAt;
+  final DateTime? resumedAt;
+  /// Seconds accumulated before the current running interval.
   final int durationSeconds;
-  Map<String, Object?> toJson() => {'id': id, 'projectId': projectId, 'startedAt': startedAt.toIso8601String(), 'endedAt': endedAt?.toIso8601String(), 'durationSeconds': durationSeconds};
-  factory WorkSession.fromJson(Map<String, dynamic> json) => WorkSession(id: json['id'] as String, projectId: json['projectId'] as String?, startedAt: DateTime.parse(json['startedAt'] as String), endedAt: json['endedAt'] == null ? null : DateTime.parse(json['endedAt'] as String), durationSeconds: json['durationSeconds'] as int? ?? 0);
+
+  bool get isRunning => endedAt == null && resumedAt != null;
+  bool get isPaused => endedAt == null && resumedAt == null;
+
+  int elapsedSecondsAt(DateTime now) {
+    final liveSeconds = isRunning
+        ? now.difference(resumedAt!).inSeconds
+        : 0;
+    return (durationSeconds + liveSeconds).clamp(0, 1 << 31);
+  }
+
+  WorkSession pause(DateTime now) {
+    if (!isRunning) return this;
+    return WorkSession(
+      id: id,
+      projectId: projectId,
+      startedAt: startedAt,
+      durationSeconds: elapsedSecondsAt(now),
+    );
+  }
+
+  WorkSession resume(DateTime now) {
+    if (!isPaused) return this;
+    return WorkSession(
+      id: id,
+      projectId: projectId,
+      startedAt: startedAt,
+      durationSeconds: durationSeconds,
+      resumedAt: now,
+    );
+  }
+
+  WorkSession finish(DateTime now) {
+    if (endedAt != null) return this;
+    return WorkSession(
+      id: id,
+      projectId: projectId,
+      startedAt: startedAt,
+      durationSeconds: elapsedSecondsAt(now),
+      endedAt: now,
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'projectId': projectId,
+        'startedAt': startedAt.toIso8601String(),
+        'endedAt': endedAt?.toIso8601String(),
+        'resumedAt': resumedAt?.toIso8601String(),
+        'durationSeconds': durationSeconds,
+      };
+
+  factory WorkSession.fromJson(Map<String, dynamic> json) => WorkSession(
+        id: json['id'] as String,
+        projectId: json['projectId'] as String?,
+        startedAt: DateTime.parse(json['startedAt'] as String),
+        endedAt: json['endedAt'] == null
+            ? null
+            : DateTime.parse(json['endedAt'] as String),
+        // Older records had no resumedAt. A record without an end date is
+        // treated as paused rather than inventing elapsed time.
+        resumedAt: json['resumedAt'] == null
+            ? null
+            : DateTime.parse(json['resumedAt'] as String),
+        durationSeconds: json['durationSeconds'] as int? ?? 0,
+      );
 }
 
 DateTime? _date(Object? value) =>
