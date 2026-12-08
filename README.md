@@ -45,3 +45,24 @@ O Miau Crochê é um projeto independente. Não compartilha banco de dados, iden
 - `lib/core`: tema e recursos compartilhados.
 - `lib/presentation`: estado, navegação, telas e componentes de interface.
 
+## Android release signing
+
+Every distributed APK must use the same dedicated Miau Crochê keystore. Never regenerate this key for an update: Android only accepts an in-place update when the package ID and signing certificate match. This key is separate from any other app's key.
+
+Create the keystore once on a trusted machine and keep a secure offline backup:
+
+```bash
+keytool -genkeypair -v -keystore miau-croche-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias miau-croche
+base64 -w 0 miau-croche-upload.jks
+```
+
+Add the resulting Base64 string and the passwords/alias as GitHub Actions repository secrets:
+
+- `ANDROID_KEYSTORE_BASE64`
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
+
+Do not commit the keystore, passwords, or generated Base64 string. Keep the original keystore in a secure backup location. Pull request builds use a temporary debug signature only for CI validation; APKs produced from the main branch or version tags require the stable secrets and use the permanent release certificate. A missing secret must fail the distribution build rather than silently publish an APK with a different signature.
+
+For Google Play, configure Play App Signing and register this key as the upload key. Google Play then manages the app-signing key used for Play-distributed installs. Keep the upload key unchanged and backed up.
