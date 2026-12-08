@@ -187,7 +187,7 @@ class _MainShellState extends State<MainShell> {
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
-            FilledButton(onPressed: () { if (formKey.currentState!.validate()) Navigator.pop(dialogContext, true); }, child: const Text('Criar contador')),
+            FilledButton(onPressed: () { if (formKey.currentState!.validate()) {\n                  Navigator.pop(dialogContext, true);\n                } }, child: const Text('Criar contador')),
           ],
         ),
       ),
