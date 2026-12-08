@@ -68,7 +68,13 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           _EmptyState(onAdd: widget.onAdd)
         else
           ...filtered.map((project) {
-            CrochetRecipe? recipe;\n            for (final item in widget.recipes) {\n              if (item.id == project.recipeId) { recipe = item; break; }\n            }
+            CrochetRecipe? recipe;
+            for (final item in widget.recipes) {
+              if (item.id == project.recipeId) {
+                recipe = item;
+                break;
+              }
+            }
             return Card(
               child: ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
