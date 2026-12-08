@@ -41,6 +41,60 @@ class CrochetAppState extends ChangeNotifier {
     notifyListeners();
   }
 
+
+  CrochetAppData createBackupSnapshot() => CrochetAppData(
+        stitches: stitches,
+        rows: rows,
+        elapsedSeconds: elapsedSeconds,
+        projects: List.unmodifiable(projects),
+        recipes: List.unmodifiable(recipes),
+        counters: List.unmodifiable(counters),
+        sessions: List.unmodifiable(sessions),
+      );
+
+  Future<void> restoreBackup(CrochetAppData incoming, {required bool merge}) async {
+    final current = createBackupSnapshot();
+    List<T> combine<T>(List<T> existing, List<T> restored, String Function(T) id) {
+      if (!merge) return List<T>.from(restored);
+      final byId = <String, T>{for (final item in existing) id(item): item};
+      for (final item in restored) {
+        byId[id(item)] = item;
+      }
+      return byId.values.toList();
+    }
+
+    final restored = CrochetAppData(
+      stitches: merge ? incoming.stitches : incoming.stitches,
+      rows: merge ? incoming.rows : incoming.rows,
+      elapsedSeconds: merge ? incoming.elapsedSeconds : incoming.elapsedSeconds,
+      projects: combine(projects, incoming.projects, (item) => item.id),
+      recipes: combine(recipes, incoming.recipes, (item) => item.id),
+      counters: combine(counters, incoming.counters, (item) => item.id),
+      sessions: combine(sessions, incoming.sessions, (item) => item.id),
+    );
+    if (restored.sessions.where((item) => item.endedAt == null).length > 1) {
+      throw StateError('O backup contém mais de uma sessão ativa.');
+    }
+    _ticker?.cancel();
+    try {
+      await _repository.replaceAll(restored);
+    } catch (_) {
+      await _repository.replaceAll(current);
+      rethrow;
+    }
+    stitches = restored.stitches;
+    rows = restored.rows;
+    elapsedSeconds = restored.elapsedSeconds;
+    projects = restored.projects;
+    recipes = restored.recipes;
+    counters = restored.counters;
+    sessions = restored.sessions;
+    activeSession = _findActiveSession();
+    _counterUndo.clear();
+    if (isRunning) _startTicker();
+    notifyListeners();
+  }
+
   CrochetCounter get generalCounter => counters.firstWhere(
         (counter) => counter.projectId == null,
         orElse: () => const CrochetCounter(id: 'general-counter', name: 'Contador geral'),

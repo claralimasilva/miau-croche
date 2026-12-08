@@ -32,6 +32,7 @@ abstract interface class CrochetRepository {
   Future<void> saveRecipes(List<CrochetRecipe> recipes);
   Future<void> saveCrochetCounters(List<CrochetCounter> counters);
   Future<void> saveSessions(List<WorkSession> sessions);
+  Future<void> replaceAll(CrochetAppData data);
 }
 
 class LocalCrochetRepository implements CrochetRepository {
@@ -86,6 +87,16 @@ class LocalCrochetRepository implements CrochetRepository {
       counters: counters,
       sessions: sessions,
     );
+  }
+
+  @override
+  Future<void> replaceAll(CrochetAppData data) async {
+    await saveProjects(data.projects);
+    await saveRecipes(data.recipes);
+    await saveCrochetCounters(data.counters);
+    await saveSessions(data.sessions);
+    await saveCounters(stitches: data.stitches, rows: data.rows);
+    await saveElapsedSeconds(data.elapsedSeconds);
   }
 
   List<CrochetProject> _readProjects(SharedPreferences prefs) {
