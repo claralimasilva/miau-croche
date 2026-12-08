@@ -13,6 +13,8 @@ class CrochetAppState extends ChangeNotifier {
   int elapsedSeconds = 0;
   List<CrochetProject> projects = [];
   List<CrochetRecipe> recipes = [];
+  List<CrochetCounter> counters = [];
+  final Map<String, List<CrochetCounter>> _counterUndo = {};
   bool isLoaded = false;
   bool isRunning = false;
   Timer? _ticker;
@@ -24,23 +26,85 @@ class CrochetAppState extends ChangeNotifier {
     elapsedSeconds = data.elapsedSeconds;
     projects = data.projects;
     recipes = data.recipes;
+    counters = data.counters;
+    if (counters.isEmpty) {
+      counters = [CrochetCounter(id: 'general-counter', name: 'Contador geral', stitches: data.stitches, rows: data.rows)];
+      await _repository.saveCrochetCounters(counters);
+    }
     isLoaded = true;
     notifyListeners();
   }
 
-  Future<void> changeCounters({int stitchesDelta = 0, int rowsDelta = 0}) async {
-    stitches = (stitches + stitchesDelta).clamp(0, 999999).toInt();
-    rows = (rows + rowsDelta).clamp(0, 999999).toInt();
-    notifyListeners();
+  CrochetCounter get generalCounter => counters.firstWhere(
+        (counter) => counter.projectId == null,
+        orElse: () => const CrochetCounter(id: 'general-counter', name: 'Contador geral'),
+      );
+
+  Future<void> _persistCounterChanges() async {
+    await _repository.saveCrochetCounters(counters);
+    final general = generalCounter;
+    stitches = general.stitches;
+    rows = general.rows;
     await _repository.saveCounters(stitches: stitches, rows: rows);
+    notifyListeners();
   }
 
-  Future<void> resetCounters() async {
-    stitches = 0;
-    rows = 0;
-    notifyListeners();
-    await _repository.saveCounters(stitches: 0, rows: 0);
+  Future<void> addCounter(CrochetCounter counter) async {
+    if (counter.name.trim().isEmpty) throw ArgumentError('Informe um nome para o contador.');
+    if (counters.any((item) => item.id == counter.id)) throw ArgumentError('Já existe um contador com esse identificador.');
+    counters = [...counters, counter];
+    await _persistCounterChanges();
   }
+
+  Future<void> updateCounter(CrochetCounter counter) async {
+    counters = [for (final item in counters) if (item.id == counter.id) counter else item];
+    await _persistCounterChanges();
+  }
+
+  Future<void> removeCounter(String id) async {
+    if (counters.length <= 1) throw StateError('Mantenha pelo menos um contador.');
+    counters = counters.where((item) => item.id != id).toList();
+    _counterUndo.remove(id);
+    await _persistCounterChanges();
+  }
+
+  Future<void> adjustCounter(String id, {int stitchesDelta = 0, int rowsDelta = 0}) async {
+    final index = counters.indexWhere((item) => item.id == id);
+    if (index < 0) return;
+    final current = counters[index];
+    final history = _counterUndo.putIfAbsent(id, () => <CrochetCounter>[]);
+    history.add(current);
+    if (history.length > 50) history.removeAt(0);
+    counters = [...counters]..[index] = current.copyWith(
+      stitches: (current.stitches + stitchesDelta).clamp(0, 999999).toInt(),
+      rows: (current.rows + rowsDelta).clamp(0, 999999).toInt(),
+    );
+    await _persistCounterChanges();
+  }
+
+  Future<void> undoCounter(String id) async {
+    final history = _counterUndo[id];
+    if (history == null || history.isEmpty) return;
+    final previous = history.removeLast();
+    final index = counters.indexWhere((item) => item.id == id);
+    if (index < 0) return;
+    counters = [...counters]..[index] = previous;
+    await _persistCounterChanges();
+  }
+
+  Future<void> resetCounter(String id) async {
+    final index = counters.indexWhere((item) => item.id == id);
+    if (index < 0) return;
+    final current = counters[index];
+    _counterUndo.putIfAbsent(id, () => <CrochetCounter>[]).add(current);
+    counters = [...counters]..[index] = current.copyWith(stitches: 0, rows: 0);
+    await _persistCounterChanges();
+  }
+
+  Future<void> changeCounters({int stitchesDelta = 0, int rowsDelta = 0}) =>
+      adjustCounter(generalCounter.id, stitchesDelta: stitchesDelta, rowsDelta: rowsDelta);
+
+  Future<void> resetCounters() => resetCounter(generalCounter.id);
 
   Future<void> saveProject(CrochetProject project) async {
     if (project.name.trim().isEmpty) {
