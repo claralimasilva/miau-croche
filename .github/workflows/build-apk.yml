@@ -27,6 +27,10 @@ jobs:
           cache: true
       - name: Install dependencies
         run: flutter pub get
+      - name: Prepare Android local.properties
+        run: |
+          echo "flutter.sdk=$FLUTTER_ROOT" > android/local.properties
+          echo "sdk.dir=$ANDROID_HOME" >> android/local.properties
       - name: Generate Gradle wrapper
         working-directory: android
         run: gradle wrapper --gradle-version 8.14.3
