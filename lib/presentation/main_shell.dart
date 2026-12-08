@@ -253,6 +253,7 @@ class _MainShellState extends State<MainShell> {
   }
 
   Future<void> _importBackup() async {
+    final messenger = ScaffoldMessenger.of(context);
     try {
       final picked = await FilePicker.pickFile(
         dialogTitle: 'Selecionar backup do Miau Crochê',
@@ -331,19 +332,19 @@ class _MainShellState extends State<MainShell> {
       );
       await _state.restoreBackup(restoredData, merge: mode);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(content: Text(mode ? 'Backup mesclado com sucesso.' : 'Backup restaurado com sucesso.')),
         );
       }
     } on FormatException catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(content: Text('Backup inválido ou incompatível: ${error.message}')),
         );
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(content: Text('Falha ao importar backup. Os dados atuais foram preservados: $error')),
         );
       }
