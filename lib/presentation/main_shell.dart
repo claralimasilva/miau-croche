@@ -27,6 +27,7 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   late final CrochetAppState _state;
   int _tab = 0;
+  String? _selectedCounterId;
 
   @override
   void initState() {
@@ -52,6 +53,9 @@ class _MainShellState extends State<MainShell> {
   @override
   Widget build(BuildContext context) {
     const titles = ['Início', 'Contador', 'Projetos', 'Receitas'];
+    final selectedCounterId = _selectedCounterId != null && _state.counters.any((item) => item.id == _selectedCounterId)
+        ? _selectedCounterId!
+        : _state.counters.first.id;
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -86,16 +90,20 @@ class _MainShellState extends State<MainShell> {
                   onOpenRecipes: () => setState(() => _tab = 3),
                 ),
                 CounterScreen(
-                  stitches: _state.stitches,
-                  rows: _state.rows,
+                  counters: _state.counters,
+                  selectedCounterId: selectedCounterId,
+                  projects: _state.projects,
                   timeLabel: _state.timeLabel,
                   isRunning: _state.isRunning,
-                  onIncrementStitch: () => _state.changeCounters(stitchesDelta: 1),
-                  onDecrementStitch: () => _state.changeCounters(stitchesDelta: -1),
-                  onIncrementRow: () => _state.changeCounters(rowsDelta: 1),
-                  onDecrementRow: () => _state.changeCounters(rowsDelta: -1),
+                  onSelectCounter: (id) => setState(() => _selectedCounterId = id),
+                  onAddCounter: _createCounter,
+                  onIncrementStitch: () => _state.adjustCounter(selectedCounterId, stitchesDelta: 1),
+                  onDecrementStitch: () => _state.adjustCounter(selectedCounterId, stitchesDelta: -1),
+                  onIncrementRow: () => _state.adjustCounter(selectedCounterId, rowsDelta: 1),
+                  onDecrementRow: () => _state.adjustCounter(selectedCounterId, rowsDelta: -1),
+                  onUndo: () => _state.undoCounter(selectedCounterId),
                   onToggleTimer: _state.toggleTimer,
-                  onReset: _state.resetCounters,
+                  onReset: () => _state.resetCounter(selectedCounterId),
                 ),
                 ProjectsScreen(
                   projects: _state.projects,
@@ -132,6 +140,70 @@ class _MainShellState extends State<MainShell> {
         ],
       ),
     );
+  }
+
+  Future<void> _createCounter() async {
+    final name = TextEditingController();
+    final targetStitches = TextEditingController();
+    final targetRows = TextEditingController();
+    String? projectId;
+    final formKey = GlobalKey<FormState>();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Novo contador'),
+          content: SizedBox(
+            width: 420,
+            child: Form(
+              key: formKey,
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  TextFormField(
+                    controller: name,
+                    autofocus: true,
+                    decoration: const InputDecoration(labelText: 'Nome da etapa ou peça *'),
+                    validator: (value) => value == null || value.trim().isEmpty ? 'Informe um nome.' : null,
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String?>(
+                    value: projectId,
+                    decoration: const InputDecoration(labelText: 'Projeto'),
+                    items: [
+                      const DropdownMenuItem<String?>(value: null, child: Text('Sem projeto')),
+                      ..._state.projects.map((project) => DropdownMenuItem<String?>(value: project.id, child: Text(project.name))),
+                    ],
+                    onChanged: (value) => setDialogState(() => projectId = value),
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(controller: targetStitches, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Meta de pontos (opcional)')),
+                  const SizedBox(height: 10),
+                  TextFormField(controller: targetRows, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Meta de carreiras (opcional)')),
+                ]),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () { if (formKey.currentState!.validate()) Navigator.pop(dialogContext, true); }, child: const Text('Criar contador')),
+          ],
+        ),
+      ),
+    );
+    if (saved == true && mounted) {
+      final counter = CrochetCounter(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        name: name.text.trim(),
+        projectId: projectId,
+        targetStitches: int.tryParse(targetStitches.text),
+        targetRows: int.tryParse(targetRows.text),
+      );
+      await _state.addCounter(counter);
+      setState(() => _selectedCounterId = counter.id);
+    }
+    name.dispose();
+    targetStitches.dispose();
+    targetRows.dispose();
   }
 
   Future<void> _confirmDelete({
