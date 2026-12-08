@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -230,7 +231,7 @@ class _MainShellState extends State<MainShell> {
         createdAt: DateTime.now(),
         images: images,
       );
-      final bytes = Uint8List.fromList(backup.encode().codeUnits);
+      final bytes = Uint8List.fromList(utf8.encode(backup.encode()));
       final saved = await FilePicker.platform.saveFile(
         dialogTitle: 'Salvar backup do Miau Crochê',
         fileName: 'miau-croche-backup-${DateTime.now().toIso8601String().substring(0, 10)}.json',
@@ -261,7 +262,7 @@ class _MainShellState extends State<MainShell> {
       );
       if (result == null || result.files.single.bytes == null || !mounted) return;
       final backup = CrochetBackup.decode(
-        String.fromCharCodes(result.files.single.bytes!),
+        utf8.decode(result.files.single.bytes!),
       );
       final data = backup.data;
       final mode = await showDialog<bool>(
