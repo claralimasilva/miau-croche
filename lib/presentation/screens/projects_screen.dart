@@ -57,7 +57,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
         ),
         const SizedBox(height: 10),
         DropdownButtonFormField<String>(
-          value: status,
+          initialValue: status,
           decoration: const InputDecoration(labelText: 'Filtrar por status'),
           items: const ['Todos', 'Não iniciado', 'Em andamento', 'Concluído', 'Pausado']
               .map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),

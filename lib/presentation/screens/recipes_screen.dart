@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+// ignore_for_file: deprecated_member_use, prefer_const_constructors\n\nimport 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../domain/models.dart';
@@ -62,7 +62,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
           contentPadding: EdgeInsets.zero,
           title: const Text('Mostrar apenas favoritas'),
           value: favoritesOnly,
-          activeColor: AppColors.pink,
+          activeThumbColor: AppColors.pink,
           onChanged: (value) => setState(() => favoritesOnly = value),
         ),
         if (filtered.isEmpty)

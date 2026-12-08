@@ -31,7 +31,7 @@ class _MainShellState extends State<MainShell> {
   }
 
   void _refresh() {
-    if (mounted) setState(() {});
+    if (mounted) {\n      setState(() {});\n    }
   }
 
   @override
@@ -143,7 +143,7 @@ class _MainShellState extends State<MainShell> {
         ],
       ),
     );
-    if (confirmed == true) await onConfirm();
+    if (confirmed == true) {\n      await onConfirm();\n    }
   }
 
   Future<void> _editProject([CrochetProject? existing]) async {
@@ -221,7 +221,7 @@ class _MainShellState extends State<MainShell> {
                                 firstDate: DateTime(2000),
                                 lastDate: DateTime(2100),
                               );
-                              if (date != null) setDialogState(() => startedAt = date);
+                              if (date != null) {\n                                setDialogState(() => startedAt = date);\n                              }
                             },
                           ),
                           OutlinedButton.icon(
@@ -234,7 +234,7 @@ class _MainShellState extends State<MainShell> {
                                 firstDate: DateTime(2000),
                                 lastDate: DateTime(2100),
                               );
-                              if (date != null) setDialogState(() => targetDate = date);
+                              if (date != null) {\n                                setDialogState(() => targetDate = date);\n                              }
                             },
                           ),
                         ],
@@ -260,7 +260,7 @@ class _MainShellState extends State<MainShell> {
             TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
             FilledButton(
               onPressed: () {
-                if (formKey.currentState!.validate()) Navigator.pop(dialogContext, true);
+                if (formKey.currentState!.validate()) {\n                  Navigator.pop(dialogContext, true);\n                }
               },
               child: const Text('Salvar'),
             ),
