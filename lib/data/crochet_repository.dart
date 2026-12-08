@@ -54,7 +54,10 @@ class LocalCrochetRepository implements CrochetRepository {
     final stitches = prefs.getInt(_stitchesKey) ?? prefs.getInt('stitches') ?? 0;
     final rows = prefs.getInt(_rowsKey) ?? prefs.getInt('rows') ?? 0;
     final seconds = prefs.getInt(_secondsKey) ?? prefs.getInt('seconds') ?? 0;
-    final counters = _readCounters(prefs, stitches, rows);\n    if (!prefs.containsKey(_countersKey) && counters.isNotEmpty) {\n      await saveCrochetCounters(counters);\n    }
+    final counters = _readCounters(prefs, stitches, rows);
+    if (!prefs.containsKey(_countersKey) && counters.isNotEmpty) {
+      await saveCrochetCounters(counters);
+    }
 
     if (!prefs.containsKey(_projectsKey) && prefs.containsKey('projects')) {
       await saveProjects(projects);
