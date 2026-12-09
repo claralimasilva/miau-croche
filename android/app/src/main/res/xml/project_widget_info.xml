@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/project_widget"
-    android:minWidth="180dp"
-    android:minHeight="154dp"
+    android:minWidth="220dp"
+    android:minHeight="146dp"
     android:previewLayout="@layout/project_widget"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="3"

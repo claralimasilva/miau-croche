@@ -1,5 +1,9 @@
 # Histórico de alterações do Miau Crochê
 
+## 1.0.13
+
+- O widget ficou mais compacto, com patinha menor, contagens centralizadas e botões que acompanham o tamanho do texto.
+
 ## 1.0.12
 
 - Nomes longos cabem no seletor de contadores, sem sobrepor a seta ou o botão de adicionar.
