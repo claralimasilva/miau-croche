@@ -3,4 +3,7 @@
     <color name="project_widget_button_surface">#492F43</color>
     <color name="project_widget_main_text">#FFF0F7</color>
     <color name="project_widget_accent">#F8B9DA</color>
+    <color name="project_widget_surface_end">#402638</color>
+    <color name="project_widget_border">#654055</color>
+    <color name="project_widget_metric_surface">#513447</color>
 </resources>

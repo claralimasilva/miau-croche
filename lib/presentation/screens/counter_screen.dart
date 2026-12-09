@@ -180,10 +180,17 @@ class CounterScreen extends StatelessWidget {
             child: DropdownButtonFormField<String>(
               key: ValueKey(selected.id),
               initialValue: selected.id,
+              isExpanded: true,
               decoration: const InputDecoration(labelText: 'Contador'),
               items: counters.map((counter) {
                 final owner = _projectFor(projects, counter.projectId);
-                return DropdownMenuItem(value: counter.id, child: Text(owner == null ? counter.name : '${counter.name} • ${owner.name}', overflow: TextOverflow.ellipsis));
+                final label = owner == null || owner.name.trim() == counter.name.trim()
+                    ? counter.name
+                    : '${counter.name} • ${owner.name}';
+                return DropdownMenuItem(
+                  value: counter.id,
+                  child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                );
               }).toList(),
               onChanged: (value) { if (value != null) onSelectCounter(value); },
             ),
