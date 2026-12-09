@@ -1,6 +1,8 @@
 package com.clara.miaucroche
 
 import android.Manifest
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -38,6 +40,17 @@ class MainActivity : FlutterActivity() {
                             pendingProjectWidgetLaunch = null
                         }
                         result.success(state)
+                    }
+                    "requestPin" -> {
+                        val manager = AppWidgetManager.getInstance(this@MainActivity)
+                        val requested = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                            manager.isRequestPinAppWidgetSupported &&
+                            manager.requestPinAppWidget(
+                                ComponentName(this@MainActivity, ProjectWidgetProvider::class.java),
+                                null,
+                                null,
+                            )
+                        result.success(requested)
                     }
                     "updateProject" -> {
                         ProjectWidgetProvider.update(

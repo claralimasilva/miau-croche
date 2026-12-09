@@ -1,5 +1,9 @@
 # Histórico de alterações do Miau Crochê
 
+## 1.0.8
+
+- Adicione o widget de pontos à tela inicial pelo botão “Adicionar widget” nas configurações do app.
+
 ## 1.0.7
 
 - O modo escuro acompanha o tema do aparelho.

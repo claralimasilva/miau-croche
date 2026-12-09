@@ -1,9 +1,12 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../../services/app_notifications.dart';
 import '../../services/app_updater.dart';
+import '../../services/project_widget.dart';
 
 class AppSettingsScreen extends StatefulWidget {
   const AppSettingsScreen({super.key});
@@ -88,6 +91,18 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     }
   }
 
+  Future<void> _pinProjectWidget() async {
+    final requested = await ProjectWidget().requestPin();
+    if (!mounted || requested) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'A tela inicial não aceitou o pedido. Procure Miau Crochê no menu Widgets do Android.',
+        ),
+      ),
+    );
+  }
+
   Future<void> _testNotification() async {
     final enabled = await AppNotifications.requestPermission();
     if (!mounted) return;
@@ -144,6 +159,17 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
               ),
             ),
             const SizedBox(height: 22),
+            if (Platform.isAndroid) ...[
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.widgets_outlined),
+                  title: const Text('Adicionar widget'),
+                  subtitle: const Text('Mostra os pontos do projeto na tela inicial.'),
+                  onTap: _pinProjectWidget,
+                ),
+              ),
+              const SizedBox(height: 22),
+            ],
             const Text('Notificações', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
             const Text('O Miau Crochê usa um canal próprio com som e vibração. Você pode testar o alerta abaixo.'),

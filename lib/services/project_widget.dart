@@ -57,6 +57,9 @@ class ProjectWidget {
     );
   }
 
+  Future<bool> requestPin() async =>
+      Platform.isAndroid && (await _call<bool>('requestPin') ?? false);
+
   Future<T?> _call<T>(String method, [Object? arguments]) async {
     try {
       return await _channel.invokeMethod<T>(method, arguments);
