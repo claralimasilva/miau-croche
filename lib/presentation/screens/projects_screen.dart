@@ -10,6 +10,9 @@ class ProjectsScreen extends StatefulWidget {
     required this.recipes,
     required this.onAdd,
     required this.onEdit,
+    required this.onWidget,
+    required this.onCounter,
+    required this.onReference,
     required this.onDelete,
     super.key,
   });
@@ -18,6 +21,9 @@ class ProjectsScreen extends StatefulWidget {
   final List<CrochetRecipe> recipes;
   final VoidCallback onAdd;
   final ValueChanged<CrochetProject> onEdit;
+  final ValueChanged<CrochetProject> onWidget;
+  final ValueChanged<CrochetProject> onCounter;
+  final ValueChanged<String> onReference;
   final ValueChanged<String> onDelete;
 
   @override
@@ -89,9 +95,19 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                 trailing: PopupMenuButton<String>(
                   onSelected: (value) {
                     if (value == 'edit') widget.onEdit(project);
+                    if (value == 'widget') widget.onWidget(project);
+                    if (value == 'counter') widget.onCounter(project);
+                    if (value == 'video') widget.onReference(project.videoUrl!);
+                    if (value == 'pdf') widget.onReference(project.pdfPath!);
                     if (value == 'delete') widget.onDelete(project.id);
                   },
-                  itemBuilder: (_) => const [
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(value: 'counter', child: Text('Abrir contador')),
+                    const PopupMenuItem(value: 'widget', child: Text('Usar no widget')),
+                    if (project.videoUrl != null)
+                      const PopupMenuItem(value: 'video', child: Text('Abrir vídeo')),
+                    if (project.pdfPath != null)
+                      const PopupMenuItem(value: 'pdf', child: Text('Abrir PDF')),
                     const PopupMenuItem(value: 'edit', child: Text('Editar')),
                     const PopupMenuItem(value: 'delete', child: Text('Excluir')),
                   ],

@@ -4,6 +4,8 @@ class CrochetProject {
     required this.name,
     required this.createdAt,
     this.description = '',
+    this.videoUrl,
+    this.pdfPath,
     this.recipeId,
     this.status = 'Em andamento',
     this.startedAt,
@@ -16,6 +18,8 @@ class CrochetProject {
   final String name;
   final DateTime createdAt;
   final String description;
+  final String? videoUrl;
+  final String? pdfPath;
   final String? recipeId;
   final String status;
   final DateTime? startedAt;
@@ -28,6 +32,8 @@ class CrochetProject {
         'name': name,
         'createdAt': createdAt.toIso8601String(),
         'description': description,
+        'videoUrl': videoUrl,
+        'pdfPath': pdfPath,
         'recipeId': recipeId,
         'status': status,
         'startedAt': startedAt?.toIso8601String(),
@@ -42,6 +48,8 @@ class CrochetProject {
         name: json['name'] as String,
         createdAt: DateTime.parse(json['createdAt'] as String),
         description: json['description'] as String? ?? '',
+        videoUrl: json['videoUrl'] as String?,
+        pdfPath: json['pdfPath'] as String?,
         recipeId: json['recipeId'] as String?,
         status: json['status'] as String? ?? 'Em andamento',
         startedAt: _date(json['startedAt']),
@@ -108,7 +116,7 @@ class CrochetRecipe {
 }
 
 class CrochetCounter {
-  const CrochetCounter({required this.id, required this.name, this.projectId, this.stitches = 0, this.rows = 0, this.targetStitches, this.targetRows});
+  const CrochetCounter({required this.id, required this.name, this.projectId, this.stitches = 0, this.rows = 0, this.targetStitches, this.targetRows, this.widgetSource, this.widgetStitches = 0, this.widgetRows = 0});
   final String id;
   final String name;
   final String? projectId;
@@ -116,16 +124,22 @@ class CrochetCounter {
   final int rows;
   final int? targetStitches;
   final int? targetRows;
+  final String? widgetSource;
+  final int widgetStitches;
+  final int widgetRows;
 
-  CrochetCounter copyWith({String? name, int? stitches, int? rows, int? targetStitches, int? targetRows, bool clearTargetStitches = false, bool clearTargetRows = false}) => CrochetCounter(
+  CrochetCounter copyWith({String? name, int? stitches, int? rows, int? targetStitches, int? targetRows, bool clearTargetStitches = false, bool clearTargetRows = false, String? widgetSource, int? widgetStitches, int? widgetRows}) => CrochetCounter(
     id: id, name: name ?? this.name, projectId: projectId,
     stitches: stitches ?? this.stitches, rows: rows ?? this.rows,
     targetStitches: clearTargetStitches ? null : targetStitches ?? this.targetStitches,
     targetRows: clearTargetRows ? null : targetRows ?? this.targetRows,
+    widgetSource: widgetSource ?? this.widgetSource,
+    widgetStitches: widgetStitches ?? this.widgetStitches,
+    widgetRows: widgetRows ?? this.widgetRows,
   );
 
-  Map<String, Object?> toJson() => {'id': id, 'name': name, 'projectId': projectId, 'stitches': stitches, 'rows': rows, 'targetStitches': targetStitches, 'targetRows': targetRows};
-  factory CrochetCounter.fromJson(Map<String, dynamic> json) => CrochetCounter(id: json['id'] as String, name: json['name'] as String, projectId: json['projectId'] as String?, stitches: json['stitches'] as int? ?? 0, rows: json['rows'] as int? ?? 0, targetStitches: json['targetStitches'] as int?, targetRows: json['targetRows'] as int?);
+  Map<String, Object?> toJson() => {'id': id, 'name': name, 'projectId': projectId, 'stitches': stitches, 'rows': rows, 'targetStitches': targetStitches, 'targetRows': targetRows, 'widgetSource': widgetSource, 'widgetStitches': widgetStitches, 'widgetRows': widgetRows};
+  factory CrochetCounter.fromJson(Map<String, dynamic> json) => CrochetCounter(id: json['id'] as String, name: json['name'] as String, projectId: json['projectId'] as String?, stitches: json['stitches'] as int? ?? 0, rows: json['rows'] as int? ?? 0, targetStitches: json['targetStitches'] as int?, targetRows: json['targetRows'] as int?, widgetSource: json['widgetSource'] as String?, widgetStitches: json['widgetStitches'] as int? ?? 0, widgetRows: json['widgetRows'] as int? ?? 0);
 }
 
 class WorkSession {

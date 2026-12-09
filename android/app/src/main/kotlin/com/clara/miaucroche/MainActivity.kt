@@ -41,6 +41,19 @@ class MainActivity : FlutterActivity() {
                         }
                         result.success(state)
                     }
+                    "readCounts" -> result.success(ProjectWidgetProvider.readCounts(this@MainActivity))
+                    "openVideo" -> {
+                        val uri = (call.arguments as? String)?.let { Uri.parse(it) }
+                        val opened = if (uri != null && uri.scheme in listOf("http", "https")) {
+                            try {
+                                startActivity(Intent(Intent.ACTION_VIEW, uri))
+                                true
+                            } catch (_: android.content.ActivityNotFoundException) {
+                                false
+                            }
+                        } else false
+                        result.success(opened)
+                    }
                     "requestPin" -> {
                         val manager = AppWidgetManager.getInstance(this@MainActivity)
                         val requested = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&

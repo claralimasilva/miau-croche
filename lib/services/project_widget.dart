@@ -7,6 +7,12 @@ typedef WidgetProject = ({
   String? counterId,
   String name,
   int stitches,
+  int rows,
+  int seconds,
+  int? runningSince,
+  String? widgetSource,
+  int widgetStitches,
+  int widgetRows,
 });
 
 class ProjectWidget {
@@ -53,9 +59,23 @@ class ProjectWidget {
               'counterId': project.counterId,
               'name': project.name,
               'stitches': project.stitches,
+              'rows': project.rows,
+              'seconds': project.seconds,
+              'runningSince': project.runningSince,
+              'widgetSource': project.widgetSource,
+              'widgetStitches': project.widgetStitches,
+              'widgetRows': project.widgetRows,
             },
     );
   }
+
+  Future<Map<Object?, Object?>> readCounts() async =>
+      Platform.isAndroid
+          ? await _call<Map<Object?, Object?>>('readCounts') ?? {}
+          : {};
+
+  Future<bool> openVideo(String url) async =>
+      Platform.isAndroid && (await _call<bool>('openVideo', url) ?? false);
 
   Future<bool> requestPin() async =>
       Platform.isAndroid && (await _call<bool>('requestPin') ?? false);

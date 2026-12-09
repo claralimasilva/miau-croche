@@ -246,6 +246,8 @@ class CrochetAppState extends ChangeNotifier {
             targetDate: project.targetDate,
             completedAt: project.completedAt,
             imagePaths: project.imagePaths,
+            videoUrl: project.videoUrl,
+            pdfPath: project.pdfPath,
           )
         else
           project,
@@ -348,6 +350,35 @@ class CrochetAppState extends ChangeNotifier {
     activeSession = null;
     await _saveSessionChanges();
     notifyListeners();
+  }
+
+  Future<void> removeSession(String id) async {
+    if (activeSession?.id == id) {
+      await resetSession();
+      return;
+    }
+    sessions = sessions.where((session) => session.id != id).toList();
+    await _repository.saveSessions(sessions);
+    notifyListeners();
+  }
+
+  Future<void> applyWidgetCounts(String id, String source, int stitches, int rows) async {
+    final index = counters.indexWhere((counter) => counter.id == id);
+    if (index < 0) return;
+    final counter = counters[index];
+    final sameSource = counter.widgetSource == source;
+    final previousStitches = sameSource ? counter.widgetStitches : 0;
+    final previousRows = sameSource ? counter.widgetRows : 0;
+    if (stitches <= previousStitches && rows <= previousRows) return;
+    counters = [...counters]..[index] = counter.copyWith(
+      stitches: (counter.stitches + stitches - previousStitches).clamp(0, 999999).toInt(),
+      rows: (counter.rows + rows - previousRows).clamp(0, 999999).toInt(),
+      widgetSource: source,
+      widgetStitches: stitches,
+      widgetRows: rows,
+    );
+    _counterUndo.remove(id);
+    await _persistCounterChanges();
   }
 
   Future<void> setSessionMaximum(int? minutes) async {
