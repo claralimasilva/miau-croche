@@ -33,10 +33,12 @@ class MainActivity : FlutterActivity() {
             setMethodCallHandler { call, result ->
                 when (call.method) {
                     "readState" -> {
-                        val state = ProjectWidgetProvider.readSelection(this@MainActivity)
+                        val state = mutableMapOf<String, String?>()
                         pendingProjectWidgetLaunch?.let { launch ->
                             state["launchProjectId"] =
                                 launch.getStringExtra(ProjectWidgetProvider.PROJECT_ID)
+                            state["launchCounterId"] =
+                                launch.getStringExtra(ProjectWidgetProvider.COUNTER_ID)
                             pendingProjectWidgetLaunch = null
                         }
                         result.success(state)
@@ -65,10 +67,11 @@ class MainActivity : FlutterActivity() {
                             )
                         result.success(requested)
                     }
-                    "updateProject" -> {
+                    "updateProjects" -> {
                         ProjectWidgetProvider.update(
                             this@MainActivity,
-                            call.arguments as? Map<*, *>,
+                            call.argument<List<*>>("projects").orEmpty(),
+                            call.argument<String>("selectCounterId"),
                         )
                         result.success(null)
                     }

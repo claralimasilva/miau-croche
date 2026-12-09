@@ -11,16 +11,53 @@
     android:paddingStart="14dp"
     android:paddingEnd="14dp">
 
-    <TextView
-        android:id="@+id/widget_project_name"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:text="@string/project_widget_label"
-        android:textColor="#513647"
-        android:textSize="13sp"
-        android:textStyle="bold" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/widget_previous"
+            android:layout_width="44dp"
+            android:layout_height="40dp"
+            android:minWidth="0dp"
+            android:padding="0dp"
+            android:background="@drawable/project_widget_button"
+            android:contentDescription="@string/project_widget_previous"
+            android:text="‹"
+            android:textColor="@color/project_widget_main_text"
+            android:textSize="24sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/widget_project_name"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:gravity="center"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/project_widget_label"
+            android:textColor="@color/project_widget_main_text"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/widget_next"
+            android:layout_width="44dp"
+            android:layout_height="40dp"
+            android:minWidth="0dp"
+            android:padding="0dp"
+            android:background="@drawable/project_widget_button"
+            android:contentDescription="@string/project_widget_next"
+            android:text="›"
+            android:textColor="@color/project_widget_main_text"
+            android:textSize="24sp"
+            android:visibility="gone" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/widget_stitches"
@@ -29,7 +66,7 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:text="@string/project_widget_pick"
-        android:textColor="#6F2451"
+        android:textColor="@color/project_widget_accent"
         android:textSize="18sp"
         android:textStyle="bold" />
 
@@ -44,7 +81,7 @@
             android:id="@+id/widget_rows"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="#6F2451"
+            android:textColor="@color/project_widget_accent"
             android:textSize="15sp" />
 
         <Chronometer
@@ -52,7 +89,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:contentDescription="@string/project_widget_time"
-            android:textColor="#513647"
+            android:textColor="@color/project_widget_main_text"
             android:textSize="14sp" />
 
         <LinearLayout
@@ -62,17 +99,22 @@
             <Button
                 android:id="@+id/widget_add_stitch"
                 android:layout_width="0dp"
-                android:layout_height="48dp"
+                android:layout_height="40dp"
                 android:layout_weight="1"
                 android:text="@string/project_widget_add_stitch"
+                android:background="@drawable/project_widget_button"
+                android:textColor="@color/project_widget_main_text"
                 android:textAllCaps="false"
                 android:textSize="12sp" />
             <Button
                 android:id="@+id/widget_add_row"
                 android:layout_width="0dp"
-                android:layout_height="48dp"
+                android:layout_height="40dp"
                 android:layout_weight="1"
+                android:layout_marginStart="6dp"
                 android:text="@string/project_widget_add_row"
+                android:background="@drawable/project_widget_button"
+                android:textColor="@color/project_widget_main_text"
                 android:textAllCaps="false"
                 android:textSize="12sp" />
         </LinearLayout>

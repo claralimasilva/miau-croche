@@ -13,4 +13,6 @@
     <string name="project_widget_time">Tempo do projeto</string>
     <string name="project_widget_add_stitch">+ Ponto</string>
     <string name="project_widget_add_row">+ Carreira</string>
+    <string name="project_widget_previous">Contador anterior</string>
+    <string name="project_widget_next">Próximo contador</string>
 </resources>

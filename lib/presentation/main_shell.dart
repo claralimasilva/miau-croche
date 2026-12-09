@@ -39,9 +39,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   int _tab = 0;
   Future<void> _widgetSync = Future.value();
   String? _selectedCounterId;
-  String? _selectedWidgetProjectId;
   final _projectWidget = ProjectWidget();
-  ({String? projectId})? _pendingWidgetLaunch;
+  ({String? projectId, String? counterId})? _pendingWidgetLaunch;
 
   CrochetCounter? get _selectedCounter =>
       _state.counters.where((item) => item.id == _selectedCounterId).firstOrNull ??
@@ -60,10 +59,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Future<void> _loadInitialData() async {
-    final widgetSelection = await _projectWidget.initialize(_queueWidgetLaunch);
+    await _projectWidget.initialize(_queueWidgetLaunch);
     if (!mounted) return;
-    _selectedWidgetProjectId = widgetSelection?.projectId;
-    _selectedCounterId = widgetSelection?.counterId;
     await _state.load();
     await _syncWidgetCounts();
     if (!mounted) return;
@@ -92,17 +89,21 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         if (!mounted) return;
         final values = entry.value;
         if (entry.key is String && values is List && values.length == 2) {
-          await _state.applyWidgetCounts(
-            entry.key as String, source, values[0] as int, values[1] as int,
-          );
+          final id = entry.key as String;
+          if (!_state.counters.any((counter) => counter.id == id)) {
+            final project = _state.projects.where((item) => _widgetCounterId(item) == id).firstOrNull;
+            if (project != null) await _ensureProjectCounter(project);
+            if (!mounted) return;
+          }
+          await _state.applyWidgetCounts(id, source, values[0] as int, values[1] as int);
         }
       }
     });
     return _widgetSync;
   }
 
-  void _queueWidgetLaunch(String? projectId) {
-    _pendingWidgetLaunch = (projectId: projectId);
+  void _queueWidgetLaunch(String? projectId, String? counterId) {
+    _pendingWidgetLaunch = (projectId: projectId, counterId: counterId);
     if (_state.isLoaded) _consumeWidgetLaunch();
   }
 
@@ -111,50 +112,66 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (!mounted || launch == null) return;
     _pendingWidgetLaunch = null;
     final project = _findProject(launch.projectId);
-    final counter = project == null ? null : _counterForProject(project.id);
+    final counter = _state.counters.where((item) => item.id == launch.counterId).firstOrNull;
 
     Navigator.of(context).popUntil((route) => route.isFirst);
+    if (counter == null && project != null) {
+      unawaited(_openProjectCounter(project));
+      return;
+    }
     setState(() {
       _tab = counter == null ? 2 : 1;
-      _selectedWidgetProjectId = project?.id;
       if (counter != null) _selectedCounterId = counter.id;
     });
-    _updateProjectWidget();
-    if (project != null && counter == null) {
-      unawaited(_editProject(project));
-    }
   }
 
   CrochetProject? _findProject(String? id) =>
       _state.projects.where((project) => project.id == id).firstOrNull;
 
+  String _widgetCounterId(CrochetProject project) => 'project-${project.id}';
+
   CrochetCounter? _counterForProject(String projectId) =>
       _state.counters.where((item) => item.projectId == projectId).firstOrNull;
 
-  void _updateProjectWidget() {
-    final project = _findProject(_selectedWidgetProjectId);
-    if (project == null) {
-      unawaited(_projectWidget.update(null));
-      return;
+  void _updateProjectWidget({String? selectCounterId}) {
+    if (!Platform.isAndroid) return;
+    final secondsByProject = <String?, int>{};
+    for (final session in _state.sessions) {
+      secondsByProject.update(session.projectId,
+        (seconds) => seconds + session.durationSeconds,
+        ifAbsent: () => session.durationSeconds);
     }
-    final counter = _counterForProject(project.id);
     final running = _state.activeSession;
-    final runningSince = running?.projectId == project.id ? running?.resumedAt : null;
-    final seconds = _state.sessions
-        .where((session) => session.projectId == project.id)
-        .fold(0, (total, session) => total + session.durationSeconds);
-    unawaited(_projectWidget.update((
-      projectId: project.id,
-      counterId: counter?.id,
-      name: project.name,
-      stitches: counter?.stitches ?? 0,
-      rows: counter?.rows ?? 0,
-      seconds: seconds,
-      runningSince: runningSince?.millisecondsSinceEpoch,
-      widgetSource: counter?.widgetSource,
-      widgetStitches: counter?.widgetStitches ?? 0,
-      widgetRows: counter?.widgetRows ?? 0,
-    )));
+    WidgetProject entry(CrochetCounter counter, CrochetProject? project) => (
+      projectId: project?.id,
+      counterId: counter.id,
+      name: project == null || counter.name == project.name
+          ? counter.name : '${project.name} · ${counter.name}',
+      stitches: counter.stitches,
+      rows: counter.rows,
+      seconds: (secondsByProject[project?.id] ?? 0) +
+          (project == null ? _state.elapsedSeconds : 0),
+      runningSince: counter.projectId == running?.projectId
+          ? running?.resumedAt?.millisecondsSinceEpoch : null,
+      widgetSource: counter.widgetSource,
+      widgetStitches: counter.widgetStitches,
+      widgetRows: counter.widgetRows,
+    );
+    final projectsById = {for (final project in _state.projects) project.id: project};
+    final counters = _state.counters;
+    final linkedProjects = {for (final counter in counters) counter.projectId};
+    unawaited(_projectWidget.update([
+      for (final counter in counters)
+        if (counter.projectId == null) entry(counter, null),
+      for (final counter in counters)
+        if (projectsById.containsKey(counter.projectId))
+          entry(counter, projectsById[counter.projectId]),
+      for (final project in _state.projects)
+        if (!linkedProjects.contains(project.id))
+          entry(CrochetCounter(
+            id: _widgetCounterId(project), name: project.name, projectId: project.id,
+          ), project),
+    ], selectCounterId: selectCounterId));
   }
 
   void _selectCounter(String id) {
@@ -166,7 +183,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final existing = _counterForProject(project.id);
     if (existing != null) return existing;
     final counter = CrochetCounter(
-      id: 'project-${project.id}', name: project.name, projectId: project.id,
+      id: _widgetCounterId(project), name: project.name, projectId: project.id,
     );
     await _state.addCounter(counter);
     return counter;
@@ -186,10 +203,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   Future<void> _setWidgetProject(CrochetProject project) async {
     await _syncWidgetCounts();
     if (!mounted) return;
-    await _ensureProjectCounter(project);
+    final counter = await _ensureProjectCounter(project);
     if (!mounted) return;
-    _selectedWidgetProjectId = project.id;
-    _updateProjectWidget();
+    _updateProjectWidget(selectCounterId: counter.id);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('${project.name} selecionado para o widget.')),
     );
