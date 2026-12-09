@@ -1,18 +1,15 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FF9F3E62"
-        android:strokeWidth="5"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M83,83 C86,69 89,53 91,40 C92,35 95,31 98,32 C102,33 102,37 99,40 C97,43 94,42 92,39" />
-    <path android:fillColor="#FFFFF8F3" android:pathData="M24,40 C20,39 18,35 19,31 C20,27 23,24 27,25 C31,26 33,31 32,35 C31,39 28,41 24,40 Z" />
-    <path android:fillColor="#FFFFF8F3" android:pathData="M39,32 C35,31 33,27 34,23 C35,19 38,16 42,17 C46,18 48,23 47,27 C46,31 43,33 39,32 Z" />
-    <path android:fillColor="#FFFFF8F3" android:pathData="M57,32 C53,31 51,27 52,23 C53,19 56,16 60,17 C64,18 66,23 65,27 C64,31 61,33 57,32 Z" />
-    <path android:fillColor="#FFFFF8F3" android:pathData="M72,40 C68,39 66,35 67,31 C68,27 71,24 75,25 C79,26 81,31 80,35 C79,39 76,41 72,40 Z" />
-    <path android:fillColor="#FFFFF8F3" android:pathData="M29,59 C29,52 35,47 42,47 C46,47 49,49 51,51 C53,49 57,47 61,47 C68,47 74,52 74,59 C74,71 64,80 52,80 C40,80 29,71 29,59 Z" />
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:scaleX="0.78"
+        android:scaleY="0.78"
+        android:pivotX="12"
+        android:pivotY="12">
+        <path
+            android:fillColor="#FFFFF8F3"
+            android:pathData="M4.247,11.875Q3.3,11.875 2.65,11.222t-0.65,-1.6Q2,8.675 2.654,8.025t1.6,-0.65Q5.2,7.375 5.85,8.028t0.65,1.601Q6.5,10.575 5.847,11.225t-1.6,0.65ZM7.275,6.972q-0.65,-0.654 -0.65,-1.6T7.279,3.775q0.653,-0.65 1.6,-0.65t1.596,0.653q0.65,0.654 0.65,1.601T10.472,6.975q-0.654,0.65 -1.6,0.65T7.275,6.972Zm6.25,0q-0.65,-0.654 -0.65,-1.6t0.654,-1.597q0.653,-0.65 1.6,-0.65t1.596,0.653q0.65,0.654 0.65,1.601t-0.653,1.598q-0.654,0.65 -1.6,0.65t-1.597,-0.655ZM19.747,11.875q-0.947,0 -1.597,-0.653t-0.65,-1.6q0,-0.947 0.654,-1.597t1.6,-0.65q0.946,0 1.596,0.653t0.65,1.601q0,0.946 -0.653,1.596t-1.6,0.65ZM6.65,22.125q-1.05,0 -1.725,-0.788t-0.675,-1.862q0,-1.05 0.638,-1.862t1.362,-1.563q0.55,-0.55 1.025,-1.162t0.9,-1.263q0.725,-1.1 1.625,-2.05t2.2,-0.95q1.3,0 2.213,0.95t1.637,2.075q0.425,0.65 0.888,1.25t1.012,1.15q0.725,0.75 1.363,1.563t0.675,1.862q0,1.074 -0.675,1.862t-1.725,0.788q-1.35,0 -2.675,-0.225t-2.675,-0.225q-1.35,0 -2.675,0.225t-2.675,0.225Z" />
+    </group>
 </vector>
