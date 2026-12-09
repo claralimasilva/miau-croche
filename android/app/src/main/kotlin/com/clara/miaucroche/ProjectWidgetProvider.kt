@@ -93,15 +93,7 @@ class ProjectWidgetProvider : AppWidgetProvider() {
                 R.id.widget_project_name,
                 name ?: context.getString(R.string.project_widget_label),
             )
-            setTextViewText(
-                R.id.widget_stitches,
-                if (counterId == null) context.getString(R.string.project_widget_pick)
-                else context.resources.getQuantityString(
-                    R.plurals.project_widget_stitches,
-                    stitches,
-                    NumberFormat.getIntegerInstance().format(stitches),
-                ),
-            )
+            setViewVisibility(R.id.widget_empty, if (counterId == null) View.VISIBLE else View.GONE)
             val arrows = if (entries.size > 1) View.VISIBLE else View.GONE
             setViewVisibility(R.id.widget_previous, arrows)
             setViewVisibility(R.id.widget_next, arrows)
@@ -109,9 +101,9 @@ class ProjectWidgetProvider : AppWidgetProvider() {
             setOnClickPendingIntent(R.id.widget_next, action(NEXT))
             setViewVisibility(R.id.widget_controls, if (counterId == null) View.GONE else View.VISIBLE)
             if (counterId != null) {
-                setTextViewText(R.id.widget_rows, context.resources.getQuantityString(
-                    R.plurals.project_widget_rows, rows, NumberFormat.getIntegerInstance().format(rows),
-                ))
+                val format = NumberFormat.getIntegerInstance()
+                setTextViewText(R.id.widget_stitches, format.format(stitches))
+                setTextViewText(R.id.widget_rows, format.format(rows))
                 setChronometer(R.id.widget_time, base, null, runningSince != 0L)
                 setOnClickPendingIntent(R.id.widget_add_stitch, action(ADD_STITCH, counterId))
                 setOnClickPendingIntent(R.id.widget_add_row, action(ADD_ROW, counterId))

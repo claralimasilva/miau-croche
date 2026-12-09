@@ -4,6 +4,7 @@
 
 - Nomes longos cabem no seletor de contadores, sem sobrepor a seta ou o botão de adicionar.
 - O seletor evita repetir o nome do projeto quando ele é igual ao nome do contador.
+- O widget ganhou uma patinha, botões arredondados e cartões para pontos, carreiras e tempo.
 
 ## 1.0.11
 
