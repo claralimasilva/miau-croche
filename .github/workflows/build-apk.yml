@@ -147,13 +147,40 @@ jobs:
             build/app/outputs/flutter-apk/miau-croche.apk.sha256
           if-no-files-found: error
           retention-days: 30
+      - name: Prepare release changelog
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.release.outputs.should_publish == 'true'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          version = next(
+              line.split(":", 1)[1].strip().split("+", 1)[0]
+              for line in Path("pubspec.yaml").read_text().splitlines()
+              if line.startswith("version:")
+          )
+          lines = Path("CHANGELOG.md").read_text().splitlines()
+          section = f"## {version}"
+          try:
+              start = next(index for index, line in enumerate(lines) if line.strip() == section) + 1
+          except StopIteration:
+              raise SystemExit(f"Missing CHANGELOG.md section for {version}.")
+          end = next(
+              (index for index in range(start, len(lines)) if lines[index].startswith("## ")),
+              len(lines),
+          )
+          notes = "\n".join(lines[start:end]).strip()
+          if not notes:
+              raise SystemExit(f"CHANGELOG.md section for {version} is empty.")
+          Path("release-notes.md").write_text(notes + "\n")
+          PY
       - name: Publish GitHub Release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.release.outputs.should_publish == 'true'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.release.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          generate_release_notes: true
+          body_path: release-notes.md
+          generate_release_notes: false
           files: |
             build/app/outputs/flutter-apk/miau-croche.apk
             build/app/outputs/flutter-apk/miau-croche.apk.sha256

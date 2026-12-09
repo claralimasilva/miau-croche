@@ -42,38 +42,159 @@ class _MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     _state = CrochetAppState(widget.repository)..addListener(_refresh);
-    _state.load();
+    unawaited(_loadInitialData());
     unawaited(AppNotifications.initialize());
-    unawaited(_checkForUpdates());
+  }
+
+  Future<void> _loadInitialData() async {
+    await _state.load();
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_checkForUpdates());
+    });
   }
 
   Future<void> _checkForUpdates() async {
     final update = await AppUpdater().checkSilently();
-    if (!mounted || update == null) {
-      return;
-    }
+    if (!mounted || update == null) return;
+    await _showAvailableUpdateDialog(update);
+  }
+
+  Future<void> _showAvailableUpdateDialog(ReleaseUpdate update) async {
+    if (!mounted) return;
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Atualização ${update.version} disponível'),
-        content: Text(update.notes.isEmpty
-            ? 'Uma nova versão do Miau Crochê está pronta para baixar.'
-            : update.notes),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+        title: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: AppColors.palePink,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(Icons.system_update_alt_rounded, color: AppColors.pink),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Uma novidade chegou!',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+                  Text('Miau Crochê · versão ${update.version}',
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
+                ],
+              ),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.palePink.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(children: [
+                      Icon(Icons.auto_awesome_rounded, color: AppColors.pink, size: 18),
+                      SizedBox(width: 7),
+                      Text('O que mudou', style: TextStyle(
+                        color: AppColors.ink, fontWeight: FontWeight.w800,
+                      )),
+                    ]),
+                    const SizedBox(height: 10),
+                    ..._releaseNoteWidgets(update.notes),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'A atualização será baixada no aplicativo. O Android pedirá sua confirmação para instalar.',
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.35),
+              ),
+            ],
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Depois'),
           ),
-          FilledButton(
+          FilledButton.icon(
             onPressed: () {
               Navigator.pop(dialogContext);
               unawaited(_openSettings());
             },
-            child: const Text('Ver atualização'),
+            icon: const Icon(Icons.download_rounded),
+            label: const Text('Ver atualização'),
           ),
         ],
       ),
     );
+  }
+
+  List<Widget> _releaseNoteWidgets(String notes) {
+    final lines = notes
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .where((line) => !line.toLowerCase().contains('full changelog'))
+        .where((line) => !line.startsWith('http'))
+        .toList();
+    if (lines.isEmpty) {
+      return [
+        const Text('Esta versão traz melhorias e ajustes para o Miau Crochê.'),
+      ];
+    }
+
+    return lines.map((line) {
+      final isBullet = line.startsWith('- ') || line.startsWith('* ');
+      final isHeading = line.startsWith('#');
+      final clean = line
+          .replaceFirst(RegExp(r'^#{1,4}\s*'), '')
+          .replaceFirst(RegExp(r'^[-*]\s*'), '')
+          .trim();
+      if (clean.isEmpty) return const SizedBox.shrink();
+      if (isHeading) {
+        return Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 5),
+          child: Text(clean, style: const TextStyle(
+            color: AppColors.ink, fontWeight: FontWeight.w800, fontSize: 13,
+          )),
+        );
+      }
+      if (isBullet) {
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 3),
+                child: Icon(Icons.check_circle_rounded, size: 15, color: AppColors.pink),
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: Text(clean, style: const TextStyle(color: AppColors.ink, height: 1.35, fontSize: 13))),
+            ],
+          ),
+        );
+      }
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Text(clean, style: const TextStyle(color: AppColors.ink, height: 1.35, fontSize: 13)),
+      );
+    }).toList();
   }
 
   void _refresh() {
@@ -101,15 +222,23 @@ class _MainShellState extends State<MainShell> {
     return Scaffold(
       appBar: AppBar(
         actions: [
-          IconButton(
-            tooltip: 'Configurações',
-            onPressed: _openSettings,
-            icon: const Icon(Icons.settings_outlined),
-          ),
-          IconButton(
-            tooltip: 'Backup e transferência',
-            onPressed: _manageBackup,
-            icon: const Icon(Icons.backup_outlined),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'Configurações',
+                  onPressed: _openSettings,
+                  icon: const Icon(Icons.settings_outlined),
+                ),
+                IconButton(
+                  tooltip: 'Backup e transferência',
+                  onPressed: _manageBackup,
+                  icon: const Icon(Icons.backup_outlined),
+                ),
+              ],
+            ),
           ),
         ],
         title: Row(
