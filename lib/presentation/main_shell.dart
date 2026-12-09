@@ -146,7 +146,7 @@ class _MainShellState extends State<MainShell> {
 
   List<Widget> _releaseNoteWidgets(String notes) {
     final lines = notes
-        .split('\\n')
+        .split('\n')
         .map((line) => line.trim())
         .where((line) => line.isNotEmpty)
         .where((line) => !line.toLowerCase().contains('full changelog'))
@@ -162,8 +162,8 @@ class _MainShellState extends State<MainShell> {
       final isBullet = line.startsWith('- ') || line.startsWith('* ');
       final isHeading = line.startsWith('#');
       final clean = line
-          .replaceFirst(RegExp(r'^#{1,4}\\s*'), '')
-          .replaceFirst(RegExp(r'^[-*]\\s*'), '')
+          .replaceFirst(RegExp(r'^#{1,4}\s*'), '')
+          .replaceFirst(RegExp(r'^[-*]\s*'), '')
           .trim();
       if (clean.isEmpty) return const SizedBox.shrink();
       if (isHeading) {
