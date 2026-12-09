@@ -1,5 +1,9 @@
 # Histórico de alterações do Miau Crochê
 
+## 1.0.9
+
+- Corrigido o registro do widget de pontos no seletor da tela inicial do Android.
+
 ## 1.0.8
 
 - Adicione o widget de pontos à tela inicial pelo botão “Adicionar widget” nas configurações do app.
@@ -28,5 +32,3 @@
 - O aviso de atualização apresenta os destaques em tópicos e oferece acesso direto à instalação.
 - As configurações mostram “Feito por: Clara Cavalcante” e a versão instalada.
 - Os botões de configurações e backup foram afastados da borda direita.
-
-
