@@ -330,12 +330,15 @@ class _MainShellState extends State<MainShell> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (value) => setState(() => _tab = value),
+        indicatorColor: AppColors.palePink,
+        indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Início'),
-          NavigationDestination(icon: Icon(Icons.plus_one_rounded), label: 'Contador'),
-          NavigationDestination(icon: Icon(Icons.work_outline_rounded), label: 'Projetos'),
-          NavigationDestination(icon: Icon(Icons.history_rounded), label: 'Histórico'),
-          NavigationDestination(icon: Icon(Icons.menu_book_outlined), label: 'Receitas'),
+          NavigationDestination(icon: Icon(Icons.pets_outlined), selectedIcon: Icon(Icons.pets_rounded), label: 'Início'),
+          NavigationDestination(icon: Icon(Icons.add_circle_outline_rounded), selectedIcon: Icon(Icons.add_circle_rounded), label: 'Contador'),
+          NavigationDestination(icon: Icon(Icons.work_outline_rounded), selectedIcon: Icon(Icons.work_rounded), label: 'Projetos'),
+          NavigationDestination(icon: Icon(Icons.history_toggle_off_rounded), selectedIcon: Icon(Icons.history_rounded), label: 'Histórico'),
+          NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book_rounded), label: 'Receitas'),
         ],
       ),
     );

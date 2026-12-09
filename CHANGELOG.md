@@ -1,5 +1,11 @@
 # Histórico de alterações do Miau Crochê
 
+## 1.0.6
+
+### Visual
+- A navegação inferior agora usa ícones mais arredondados, com a patinha no Início e um destaque rosa suave para a seção selecionada.
+- Contador, projetos, histórico e receitas ganharam símbolos arredondados que combinam melhor com a identidade do aplicativo.
+
 ## 1.0.5
 
 ### Visual
@@ -12,4 +18,5 @@
 - O aviso de atualização apresenta os destaques em tópicos e oferece acesso direto à instalação.
 - As configurações mostram “Feito por: Clara Cavalcante” e a versão instalada.
 - Os botões de configurações e backup foram afastados da borda direita.
+
 
