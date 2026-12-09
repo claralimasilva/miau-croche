@@ -29,6 +29,28 @@ void main() {
       expect(finished.isRunning, isFalse);
     });
 
+    test('recalculates the alert from the time remaining after a pause', () {
+      final running = WorkSession(
+        id: 'limited',
+        startedAt: start,
+        resumedAt: start,
+        maximumMinutes: 2,
+      );
+
+      expect(running.alertTime, start.add(const Duration(minutes: 2)));
+      final paused = running.pause(start.add(const Duration(seconds: 45)));
+      expect(paused.alertTime, isNull);
+
+      final resumedAt = start.add(const Duration(minutes: 5));
+      final resumed = paused.resume(resumedAt);
+      expect(resumed.alertTime, resumedAt.add(const Duration(seconds: 75)));
+      final updated = resumed.withMaximumMinutes(1);
+      expect(updated.alertTime, resumedAt.add(const Duration(seconds: 15)));
+      expect(WorkSession.fromJson(updated.toJson()).alertTime, updated.alertTime);
+      expect(updated.withMaximumMinutes(null).alertTime, isNull);
+      expect(updated.finish(resumedAt).alertTime, isNull);
+    });
+
     test('does not add time after a session has ended', () {
       final session = WorkSession(
         id: 'session-2',
@@ -70,6 +92,45 @@ void main() {
     expect(persisted.sessions, hasLength(1));
     expect(persisted.sessions.single.endedAt, isNotNull);
     state.dispose();
+  });
+
+  test('session controls update the scheduled alert', () async {
+    SharedPreferences.setMockInitialValues({});
+    final alerts = <(String?, DateTime?)>[];
+    final state = CrochetAppState(
+      LocalCrochetRepository(),
+      onSessionAlertChanged: (id, alertAt) async => alerts.add((id, alertAt)),
+    );
+    addTearDown(state.dispose);
+    await state.load();
+
+    await state.setSessionMaximum(15);
+    await state.startSession();
+    final initial = state.activeSession!;
+    expect(alerts.last, (initial.id, initial.alertTime));
+    expect(alerts.last.$2, isNotNull);
+
+    await state.pauseSession();
+    expect(alerts.last, (initial.id, null));
+    await state.setSessionMaximum(5);
+    expect(alerts.last, (initial.id, null));
+    await state.resumeSession();
+    final resumed = state.activeSession!;
+    expect(resumed.maximumMinutes, 5);
+    expect(alerts.last, (initial.id, resumed.alertTime));
+    expect(alerts.last.$2, isNotNull);
+
+    await state.resetSession();
+    expect(alerts.last, (null, null));
+    expect(state.sessions, isEmpty);
+
+    await state.startSession();
+    expect(alerts.last.$2, isNull);
+    await state.setSessionMaximum(6);
+    expect(alerts.last.$2, isNotNull);
+    await state.finishSession();
+    expect(alerts.last, (null, null));
+    expect(state.sessions.single.endedAt, isNotNull);
   });
 
   test('aggregates tracked time by project and includes legacy total', () async {

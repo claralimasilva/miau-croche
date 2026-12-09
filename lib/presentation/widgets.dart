@@ -2,8 +2,6 @@
 
 import 'package:flutter/material.dart';
 
-import '../core/theme/app_theme.dart';
-
 class StatCard extends StatelessWidget {
   const StatCard({
     required this.title,
@@ -25,23 +23,22 @@ class StatCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.palePink,
+                  color: Theme.of(context).colorScheme.primaryContainer,
                   borderRadius: BorderRadius.circular(15),
                 ),
-                child: Icon(icon, color: AppColors.pink),
+                child: Icon(icon, color: Theme.of(context).colorScheme.onPrimaryContainer),
               ),
               const SizedBox(width: 13),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: const TextStyle(color: Colors.black54)),
+                    Text(title, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     Text(
                       value,
                       style: const TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.ink,
                       ),
                     ),
                   ],
@@ -78,7 +75,7 @@ class CounterCard extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(icon, color: AppColors.pink),
+                  Icon(icon, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 8),
                   Text(
                     title,
@@ -95,7 +92,6 @@ class CounterCard extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 52,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.ink,
                 ),
               ),
               const SizedBox(height: 8),
@@ -110,10 +106,6 @@ class CounterCard extends StatelessWidget {
                   IconButton.filled(
                     onPressed: onIncrement,
                     icon: const Icon(Icons.add),
-                    style: IconButton.styleFrom(
-                      backgroundColor: AppColors.pink,
-                      foregroundColor: Colors.white,
-                    ),
                   ),
                 ],
               ),

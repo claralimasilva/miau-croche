@@ -2,34 +2,44 @@
 
 import 'package:flutter/material.dart';
 
-abstract final class AppColors {
-  static const pink = Color(0xFFE98EAE);
-  static const palePink = Color(0xFFFFEEF4);
-  static const ink = Color(0xFF493B43);
-  static const background = Color(0xFFFFFAFC);
-  static const border = Color(0xFFF4DCE5);
-}
-
 abstract final class AppTheme {
-  static ThemeData get light => ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: AppColors.pink,
-          surface: AppColors.background,
-        ),
-        scaffoldBackgroundColor: AppColors.background,
-        appBarTheme: const AppBarTheme(
-          backgroundColor: AppColors.background,
-          foregroundColor: AppColors.ink,
-          centerTitle: false,
-        ),
-        cardTheme: CardThemeData(
-          color: Colors.white,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22),
-            side: const BorderSide(color: AppColors.border),
-          ),
-        ),
-      );
+  static final light = _build(
+    ColorScheme.fromSeed(
+      seedColor: const Color(0xFFE98EAE),
+      surface: const Color(0xFFFFFAFC),
+      onSurface: const Color(0xFF493B43),
+      primaryContainer: const Color(0xFFFFEEF4),
+      outlineVariant: const Color(0xFFF4DCE5),
+    ),
+    cardColor: Colors.white,
+  );
+
+  static final dark = _build(
+    ColorScheme.fromSeed(
+      seedColor: const Color(0xFFE98EAE),
+      brightness: Brightness.dark,
+    ),
+  );
+
+  static ThemeData _build(ColorScheme colors, {Color? cardColor}) => ThemeData(
+    useMaterial3: true,
+    colorScheme: colors,
+    scaffoldBackgroundColor: colors.surface,
+    appBarTheme: AppBarTheme(
+      backgroundColor: colors.surface,
+      foregroundColor: colors.onSurface,
+      centerTitle: false,
+    ),
+    cardTheme: CardThemeData(
+      color: cardColor ?? colors.surfaceContainerLow,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      indicatorColor: colors.primaryContainer,
+    ),
+  );
 }

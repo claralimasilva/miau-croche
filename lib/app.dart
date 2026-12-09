@@ -14,6 +14,8 @@ class MiauCrocheApp extends StatelessWidget {
         title: 'Miau Crochê',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: ThemeMode.system,
         home: MainShell(repository: LocalCrochetRepository()),
       );
 }

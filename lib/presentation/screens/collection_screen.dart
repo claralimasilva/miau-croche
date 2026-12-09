@@ -2,8 +2,6 @@
 
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_theme.dart';
-
 class CollectionItem {
   const CollectionItem({required this.id, required this.label});
   final String id;
@@ -37,20 +35,15 @@ class CollectionScreen extends StatelessWidget {
             style: const TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w800,
-              color: AppColors.ink,
             ),
           ),
           const SizedBox(height: 6),
-          Text(subtitle, style: const TextStyle(color: Colors.black54)),
+          Text(subtitle, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           const SizedBox(height: 18),
           FilledButton.icon(
             onPressed: onAdd,
             icon: const Icon(Icons.add),
             label: const Text('Adicionar'),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.pink,
-              foregroundColor: Colors.white,
-            ),
           ),
           const SizedBox(height: 12),
           if (items.isEmpty)
@@ -62,16 +55,16 @@ class CollectionScreen extends StatelessWidget {
                 ),
                 child: Column(
                   children: [
-                    Icon(icon, size: 38, color: AppColors.pink),
+                    Icon(icon, size: 38, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(height: 10),
                     const Text(
                       'Ainda não há itens por aqui.',
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'Use o botão acima para adicionar o primeiro.',
-                      style: TextStyle(color: Colors.black54),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -83,8 +76,8 @@ class CollectionScreen extends StatelessWidget {
               (item) => Card(
                 child: ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: AppColors.palePink,
-                    child: Icon(icon, color: AppColors.pink),
+                    backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                    child: Icon(icon, color: Theme.of(context).colorScheme.onPrimaryContainer),
                   ),
                   title: Text(
                     item.label,

@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'screens/app_settings_screen.dart';
 import '../services/app_notifications.dart';
 import '../services/app_updater.dart';
+import '../services/project_widget.dart';
 
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
@@ -14,7 +15,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import '../core/theme/app_theme.dart';
 import '../data/crochet_repository.dart';
 import '../data/backup_service.dart';
 import '../domain/models.dart';
@@ -37,21 +37,103 @@ class _MainShellState extends State<MainShell> {
   late final CrochetAppState _state;
   int _tab = 0;
   String? _selectedCounterId;
+  String? _selectedWidgetProjectId;
+  final _projectWidget = ProjectWidget();
+  ({String? projectId})? _pendingWidgetLaunch;
+
+  CrochetCounter? get _selectedCounter =>
+      _state.counters.where((item) => item.id == _selectedCounterId).firstOrNull ??
+      _state.counters.firstOrNull;
 
   @override
   void initState() {
     super.initState();
-    _state = CrochetAppState(widget.repository)..addListener(_refresh);
+    _state = CrochetAppState(
+      widget.repository,
+      onSessionAlertChanged: AppNotifications.syncSessionLimit,
+    )..addListener(_refresh);
     unawaited(_loadInitialData());
     unawaited(AppNotifications.initialize());
   }
 
   Future<void> _loadInitialData() async {
+    final widgetSelection = await _projectWidget.initialize(_queueWidgetLaunch);
+    if (!mounted) return;
+    _selectedWidgetProjectId = widgetSelection?.projectId;
+    _selectedCounterId = widgetSelection?.counterId;
     await _state.load();
     if (!mounted) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_checkForUpdates());
+      if (!mounted) return;
+      _consumeWidgetLaunch();
+      unawaited(_checkForUpdates());
     });
+  }
+
+  void _queueWidgetLaunch(String? projectId) {
+    _pendingWidgetLaunch = (projectId: projectId);
+    if (_state.isLoaded) _consumeWidgetLaunch();
+  }
+
+  void _consumeWidgetLaunch() {
+    final launch = _pendingWidgetLaunch;
+    if (!mounted || launch == null) return;
+    _pendingWidgetLaunch = null;
+    final project = _findProject(launch.projectId);
+    final counter = project == null ? null : _counterForProject(project.id);
+
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() {
+      _tab = counter == null ? 2 : 1;
+      _selectedWidgetProjectId = project?.id;
+      if (counter != null) _selectedCounterId = counter.id;
+    });
+    _updateProjectWidget();
+    if (project != null && counter == null) {
+      unawaited(_editProject(project));
+    }
+  }
+
+  CrochetProject? _findProject(String? id) =>
+      _state.projects.where((project) => project.id == id).firstOrNull;
+
+  CrochetCounter? _counterForProject(String projectId) {
+    final selected = _selectedCounter;
+    return selected?.projectId == projectId
+        ? selected
+        : _state.counters.where((item) => item.projectId == projectId).firstOrNull;
+  }
+
+  void _updateProjectWidget() {
+    final project = _findProject(_selectedWidgetProjectId) ??
+        _findProject(_selectedCounter?.projectId) ??
+        _findProject(_state.activeSession?.projectId);
+    if (project == null) {
+      unawaited(_projectWidget.update(null));
+      return;
+    }
+
+    final counter = _counterForProject(project.id);
+    unawaited(_projectWidget.update((
+      projectId: project.id,
+      counterId: counter?.id,
+      name: project.name,
+      stitches: counter?.stitches ?? 0,
+    )));
+  }
+
+  void _selectCounter(String id) {
+    setState(() {
+      _selectedCounterId = id;
+      _selectedWidgetProjectId = null;
+    });
+    _updateProjectWidget();
+  }
+
+  Future<void> _openProject(CrochetProject project) async {
+    _selectedWidgetProjectId = project.id;
+    _updateProjectWidget();
+    await _editProject(project);
   }
 
   Future<void> _checkForUpdates() async {
@@ -72,10 +154,10 @@ class _MainShellState extends State<MainShell> {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: AppColors.palePink,
+                color: Theme.of(dialogContext).colorScheme.primaryContainer,
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Icon(Icons.system_update_alt_rounded, color: AppColors.pink),
+              child: Icon(Icons.system_update_alt_rounded, color: Theme.of(dialogContext).colorScheme.onPrimaryContainer),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -85,7 +167,7 @@ class _MainShellState extends State<MainShell> {
                   const Text('Uma novidade chegou!',
                       style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
                   Text('Miau Crochê · versão ${update.version}',
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
+                      style: TextStyle(color: Theme.of(dialogContext).colorScheme.onSurfaceVariant, fontSize: 12)),
                 ],
               ),
             ),
@@ -100,28 +182,28 @@ class _MainShellState extends State<MainShell> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: AppColors.palePink.withValues(alpha: 0.35),
+                  color: Theme.of(dialogContext).colorScheme.primaryContainer.withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Row(children: [
-                      Icon(Icons.auto_awesome_rounded, color: AppColors.pink, size: 18),
-                      SizedBox(width: 7),
-                      Text('O que mudou', style: TextStyle(
-                        color: AppColors.ink, fontWeight: FontWeight.w800,
+                    Row(children: [
+                      Icon(Icons.auto_awesome_rounded, color: Theme.of(dialogContext).colorScheme.primary, size: 18),
+                      const SizedBox(width: 7),
+                      const Text('O que mudou', style: TextStyle(
+                        fontWeight: FontWeight.w800,
                       )),
                     ]),
                     const SizedBox(height: 10),
-                    ..._releaseNoteWidgets(update.notes),
+                    ..._releaseNoteWidgets(dialogContext, update.notes),
                   ],
                 ),
               ),
               const SizedBox(height: 12),
               Text(
                 'A atualização será baixada no aplicativo. O Android pedirá sua confirmação para instalar.',
-                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.35),
+                style: TextStyle(color: Theme.of(dialogContext).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.35),
               ),
             ],
           ),
@@ -144,7 +226,7 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  List<Widget> _releaseNoteWidgets(String notes) {
+  List<Widget> _releaseNoteWidgets(BuildContext dialogContext, String notes) {
     final lines = notes
         .split('\n')
         .map((line) => line.trim())
@@ -170,7 +252,7 @@ class _MainShellState extends State<MainShell> {
         return Padding(
           padding: const EdgeInsets.only(top: 8, bottom: 5),
           child: Text(clean, style: const TextStyle(
-            color: AppColors.ink, fontWeight: FontWeight.w800, fontSize: 13,
+            fontWeight: FontWeight.w800, fontSize: 13,
           )),
         );
       }
@@ -180,19 +262,19 @@ class _MainShellState extends State<MainShell> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Padding(
-                padding: EdgeInsets.only(top: 3),
-                child: Icon(Icons.check_circle_rounded, size: 15, color: AppColors.pink),
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Icon(Icons.check_circle_rounded, size: 15, color: Theme.of(dialogContext).colorScheme.primary),
               ),
               const SizedBox(width: 8),
-              Expanded(child: Text(clean, style: const TextStyle(color: AppColors.ink, height: 1.35, fontSize: 13))),
+              Expanded(child: Text(clean, style: const TextStyle(height: 1.35, fontSize: 13))),
             ],
           ),
         );
       }
       return Padding(
         padding: const EdgeInsets.only(bottom: 6),
-        child: Text(clean, style: const TextStyle(color: AppColors.ink, height: 1.35, fontSize: 13)),
+        child: Text(clean, style: const TextStyle(height: 1.35, fontSize: 13)),
       );
     }).toList();
   }
@@ -200,11 +282,13 @@ class _MainShellState extends State<MainShell> {
   void _refresh() {
     if (mounted) {
       setState(() {});
+      if (_state.isLoaded) _updateProjectWidget();
     }
   }
 
   @override
   void dispose() {
+    _projectWidget.dispose();
     _state
       ..removeListener(_refresh)
       ..dispose();
@@ -214,11 +298,7 @@ class _MainShellState extends State<MainShell> {
   @override
   Widget build(BuildContext context) {
     const titles = ['Início', 'Contador', 'Projetos', 'Histórico', 'Receitas'];
-    final selectedCounterId = _state.counters.isEmpty
-        ? ''
-        : (_selectedCounterId != null && _state.counters.any((item) => item.id == _selectedCounterId)
-            ? _selectedCounterId!
-            : _state.counters.first.id);
+    final selectedCounterId = _selectedCounter?.id ?? '';
     return Scaffold(
       appBar: AppBar(
         actions: [
@@ -247,10 +327,10 @@ class _MainShellState extends State<MainShell> {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: AppColors.palePink,
+                color: Theme.of(context).colorScheme.primaryContainer,
                 borderRadius: BorderRadius.circular(13),
               ),
-              child: const Icon(Icons.pets_rounded, color: AppColors.pink),
+              child: Icon(Icons.pets_rounded, color: Theme.of(context).colorScheme.onPrimaryContainer),
             ),
             const SizedBox(width: 10),
             Text(titles[_tab], style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -279,8 +359,11 @@ class _MainShellState extends State<MainShell> {
                   timeLabel: _state.timeLabel,
                   isRunning: _state.isRunning,
                   hasActiveSession: _state.activeSession != null,
+                  maximumMinutes: _state.sessionMaximumMinutes,
+                  onSetMaximumMinutes: _state.setSessionMaximum,
                   onFinishTimer: _state.finishSession,
-                  onSelectCounter: (id) => setState(() => _selectedCounterId = id),
+                  onResetTimer: _state.resetSession,
+                  onSelectCounter: _selectCounter,
                   onAddCounter: _createCounter,
                   onIncrementStitch: () => _state.adjustCounter(selectedCounterId, stitchesDelta: 1),
                   onDecrementStitch: () => _state.adjustCounter(selectedCounterId, stitchesDelta: -1),
@@ -296,7 +379,7 @@ class _MainShellState extends State<MainShell> {
                   projects: _state.projects,
                   recipes: _state.recipes,
                   onAdd: () => _editProject(),
-                  onEdit: _editProject,
+                  onEdit: _openProject,
                   onDelete: (id) => _confirmDelete(
                     title: 'Excluir projeto?',
                     message: 'O projeto será removido permanentemente.',
@@ -330,7 +413,6 @@ class _MainShellState extends State<MainShell> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (value) => setState(() => _tab = value),
-        indicatorColor: AppColors.palePink,
         indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         destinations: const [
@@ -590,7 +672,7 @@ class _MainShellState extends State<MainShell> {
         targetRows: int.tryParse(targetRows.text),
       );
       await _state.addCounter(counter);
-      setState(() => _selectedCounterId = counter.id);
+      if (mounted) _selectCounter(counter.id);
     }
     name.dispose();
     targetStitches.dispose();
@@ -893,7 +975,6 @@ class _MainShellState extends State<MainShell> {
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
                       value: favorite,
-                      activeColor: AppColors.pink,
                       title: const Text('Adicionar aos favoritos'),
                       onChanged: (value) => setDialogState(() => favorite = value ?? false),
                     ),

@@ -2,7 +2,6 @@
 
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../domain/models.dart';
 
 class ProjectsScreen extends StatefulWidget {
@@ -42,7 +41,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Text('Seus projetos', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: AppColors.ink)),
+        const Text('Seus projetos', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800)),
         const SizedBox(height: 5),
         const Text('Organize suas peças e acompanhe cada etapa.'),
         const SizedBox(height: 16),
@@ -50,7 +49,6 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
           onPressed: widget.onAdd,
           icon: const Icon(Icons.add),
           label: const Text('Novo projeto'),
-          style: FilledButton.styleFrom(backgroundColor: AppColors.pink, foregroundColor: Colors.white),
         ),
         const SizedBox(height: 12),
         TextField(
@@ -80,7 +78,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
             return Card(
               child: ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                leading: CircleAvatar(backgroundColor: AppColors.palePink, child: const Icon(Icons.shopping_bag_outlined, color: AppColors.pink)),
+                leading: CircleAvatar(backgroundColor: Theme.of(context).colorScheme.primaryContainer, child: Icon(Icons.shopping_bag_outlined, color: Theme.of(context).colorScheme.onPrimaryContainer)),
                 title: Text(project.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text([
                   project.status,
@@ -116,7 +114,7 @@ class _EmptyState extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(28),
           child: Column(children: [
-            const Icon(Icons.yard_outlined, color: AppColors.pink, size: 42),
+            Icon(Icons.yard_outlined, color: Theme.of(context).colorScheme.primary, size: 42),
             const SizedBox(height: 10),
             const Text('Nenhum projeto encontrado', style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 5),

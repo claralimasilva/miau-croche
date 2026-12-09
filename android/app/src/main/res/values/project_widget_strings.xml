@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_widget_label">Miau Crochê</string>
+    <string name="project_widget_pick">Escolher projeto</string>
+    <plurals name="project_widget_stitches">
+        <item quantity="one">%1$s ponto</item>
+        <item quantity="other">%1$s pontos</item>
+    </plurals>
+</resources>

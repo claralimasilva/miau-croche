@@ -1,13 +1,11 @@
 package com.clara.miaucroche
 
 import android.Manifest
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
+import android.content.Intent
 import android.content.pm.PackageManager
-import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -17,15 +15,46 @@ import java.security.MessageDigest
 class MainActivity : FlutterActivity() {
     private var notificationPermissionResult: MethodChannel.Result? = null
     private val channelName = "com.clara.miaucroche/app"
-    private val notificationChannelId = "miau_croche_alerts_v2"
+
+    private var projectWidgetChannel: MethodChannel? = null
+    private var pendingProjectWidgetLaunch: Intent? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        if (intent?.action == ProjectWidgetProvider.ACTION_OPEN_PROJECT) {
+            pendingProjectWidgetLaunch = intent
+        }
+        projectWidgetChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.clara.miaucroche/project_widget",
+        ).apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "readState" -> {
+                        val state = ProjectWidgetProvider.readSelection(this@MainActivity)
+                        pendingProjectWidgetLaunch?.let { launch ->
+                            state["launchProjectId"] =
+                                launch.getStringExtra(ProjectWidgetProvider.PROJECT_ID)
+                            pendingProjectWidgetLaunch = null
+                        }
+                        result.success(state)
+                    }
+                    "updateProject" -> {
+                        ProjectWidgetProvider.update(
+                            this@MainActivity,
+                            call.arguments as? Map<*, *>,
+                        )
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "initializeNotifications" -> {
-                        createNotificationChannel()
+                        CrochetNotifications.createChannel(this)
                         result.success(null)
                     }
                     "requestNotificationPermission" -> {
@@ -42,16 +71,36 @@ class MainActivity : FlutterActivity() {
                                 )
                             }
                         } else {
-                            result.success(notificationManager().areNotificationsEnabled())
+                            result.success(CrochetNotifications.areEnabled(this))
                         }
                     }
                     "showTestNotification" -> {
-                        if (!notificationManager().areNotificationsEnabled()) {
+                        if (!CrochetNotifications.areEnabled(this)) {
                             result.error("PERMISSION_DENIED", "Notificações desativadas.", null)
                         } else {
-                            showTestNotification()
+                            CrochetNotifications.showTest(this)
                             result.success(null)
                         }
+                    }
+                    "syncSessionLimit" -> {
+                        SessionLimitAlarm.update(
+                            this,
+                            call.argument<String>("sessionId"),
+                            call.argument<Number>("alertAt")?.toLong(),
+                        )
+                        result.success(null)
+                    }
+                    "canSchedulePreciseAlerts" -> {
+                        result.success(SessionLimitAlarm.canSchedulePrecisely(this))
+                    }
+                    "openPreciseAlertSettings" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            startActivity(Intent(
+                                Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                Uri.fromParts("package", packageName, null),
+                            ))
+                        }
+                        result.success(null)
                     }
                     "verifyApk" -> {
                         val path = call.argument<String>("path")
@@ -67,6 +116,25 @@ class MainActivity : FlutterActivity() {
             }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == ProjectWidgetProvider.ACTION_OPEN_PROJECT) {
+            pendingProjectWidgetLaunch = intent
+            projectWidgetChannel?.invokeMethod("launchAvailable", null)
+        }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        projectWidgetChannel?.setMethodCallHandler(null)
+        projectWidgetChannel = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        SessionLimitAlarm.refreshPrecision(this)
+    }
+
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
@@ -80,46 +148,6 @@ class MainActivity : FlutterActivity() {
                 grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
             )
         }
-    }
-
-    private fun notificationManager() =
-        getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-
-    private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val sound = Uri.parse("android.resource://$packageName/raw/miau_alerta")
-        val attributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
-        val channel = NotificationChannel(
-            notificationChannelId,
-            "Lembretes do Miau Crochê",
-            NotificationManager.IMPORTANCE_DEFAULT
-        ).apply {
-            description = "Alertas e lembretes do aplicativo"
-            setSound(sound, attributes)
-            enableVibration(true)
-            vibrationPattern = longArrayOf(0, 250, 150, 250)
-        }
-        notificationManager().createNotificationChannel(channel)
-    }
-
-    private fun showTestNotification() {
-        val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, notificationChannelId)
-        } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(this)
-                .setSound(Uri.parse("android.resource://$packageName/raw/miau_alerta"))
-                .setVibrate(longArrayOf(0, 250, 150, 250))
-        }
-        notification
-            .setSmallIcon(R.drawable.ic_stat_paw)
-            .setContentTitle("Miau Crochê")
-            .setContentText("Este é um alerta de teste.")
-            .setAutoCancel(true)
-        notificationManager().notify(7301, notification.build())
     }
 
     private fun verifyApk(path: String, expectedCertificate: String): Map<String, Any> {
