@@ -6,4 +6,11 @@
         <item quantity="one">%1$s ponto</item>
         <item quantity="other">%1$s pontos</item>
     </plurals>
+    <plurals name="project_widget_rows">
+        <item quantity="one">%s carreira</item>
+        <item quantity="other">%s carreiras</item>
+    </plurals>
+    <string name="project_widget_time">Tempo do projeto</string>
+    <string name="project_widget_add_stitch">+ Ponto</string>
+    <string name="project_widget_add_row">+ Carreira</string>
 </resources>

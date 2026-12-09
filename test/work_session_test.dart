@@ -5,6 +5,50 @@ import 'package:miau_croche/domain/models.dart';
 import 'package:miau_croche/presentation/app_state.dart';
 
 void main() {
+  test('deleting a session removes its time from persisted totals', () async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = LocalCrochetRepository();
+    final start = DateTime.utc(2026, 12, 8);
+    await repository.saveSessions([
+      WorkSession(
+        id: 'accidental',
+        startedAt: start,
+        endedAt: start.add(const Duration(seconds: 30)),
+        projectId: 'project',
+        durationSeconds: 30,
+      ),
+    ]);
+    final state = CrochetAppState(repository);
+    addTearDown(state.dispose);
+    await state.load();
+    expect(state.totalTrackedSeconds, 30);
+    await state.removeSession('accidental');
+    expect(state.totalTrackedSeconds, 0);
+    expect(state.trackedSecondsForProject('project'), 0);
+    expect((await repository.load()).sessions, isEmpty);
+  });
+
+  test('widget counts are persisted and replayed only once', () async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = LocalCrochetRepository();
+    final state = CrochetAppState(repository);
+    addTearDown(state.dispose);
+    await state.load();
+    await state.addCounter(const CrochetCounter(
+      id: 'counter', name: 'Bolsa', projectId: 'project', stitches: 20,
+    ));
+    await state.applyWidgetCounts('counter', 'device', 4, 2);
+    final restarted = CrochetAppState(repository);
+    addTearDown(restarted.dispose);
+    await restarted.load();
+    await restarted.applyWidgetCounts('counter', 'device', 4, 2);
+    await restarted.applyWidgetCounts('counter', 'device', 5, 3);
+    final result = restarted.counters.firstWhere((item) => item.id == 'counter');
+    expect(result.stitches, 25);
+    expect(result.rows, 3);
+    expect(result.projectId, 'project');
+  });
+
   group('WorkSession', () {
     final start = DateTime.utc(2026, 12, 8, 10);
 

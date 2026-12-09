@@ -12,6 +12,7 @@ import '../services/project_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -33,9 +34,10 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   late final CrochetAppState _state;
   int _tab = 0;
+  Future<void> _widgetSync = Future.value();
   String? _selectedCounterId;
   String? _selectedWidgetProjectId;
   final _projectWidget = ProjectWidget();
@@ -48,6 +50,7 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _state = CrochetAppState(
       widget.repository,
       onSessionAlertChanged: AppNotifications.syncSessionLimit,
@@ -62,12 +65,40 @@ class _MainShellState extends State<MainShell> {
     _selectedWidgetProjectId = widgetSelection?.projectId;
     _selectedCounterId = widgetSelection?.counterId;
     await _state.load();
+    await _syncWidgetCounts();
     if (!mounted) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _consumeWidgetLaunch();
       unawaited(_checkForUpdates());
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _state.isLoaded) {
+      unawaited(_syncWidgetCounts());
+    }
+  }
+
+  Future<void> _syncWidgetCounts() {
+    _widgetSync = _widgetSync.then((_) async {
+      final counts = await _projectWidget.readCounts();
+      if (!mounted) return;
+      final source = counts['source'];
+      final counters = counts['counters'];
+      if (source is! String || counters is! Map) return;
+      for (final entry in counters.entries) {
+        if (!mounted) return;
+        final values = entry.value;
+        if (entry.key is String && values is List && values.length == 2) {
+          await _state.applyWidgetCounts(
+            entry.key as String, source, values[0] as int, values[1] as int,
+          );
+        }
+      }
+    });
+    return _widgetSync;
   }
 
   void _queueWidgetLaunch(String? projectId) {
@@ -97,43 +128,82 @@ class _MainShellState extends State<MainShell> {
   CrochetProject? _findProject(String? id) =>
       _state.projects.where((project) => project.id == id).firstOrNull;
 
-  CrochetCounter? _counterForProject(String projectId) {
-    final selected = _selectedCounter;
-    return selected?.projectId == projectId
-        ? selected
-        : _state.counters.where((item) => item.projectId == projectId).firstOrNull;
-  }
+  CrochetCounter? _counterForProject(String projectId) =>
+      _state.counters.where((item) => item.projectId == projectId).firstOrNull;
 
   void _updateProjectWidget() {
-    final project = _findProject(_selectedWidgetProjectId) ??
-        _findProject(_selectedCounter?.projectId) ??
-        _findProject(_state.activeSession?.projectId);
+    final project = _findProject(_selectedWidgetProjectId);
     if (project == null) {
       unawaited(_projectWidget.update(null));
       return;
     }
-
     final counter = _counterForProject(project.id);
+    final running = _state.activeSession;
+    final runningSince = running?.projectId == project.id ? running?.resumedAt : null;
+    final seconds = _state.sessions
+        .where((session) => session.projectId == project.id)
+        .fold(0, (total, session) => total + session.durationSeconds);
     unawaited(_projectWidget.update((
       projectId: project.id,
       counterId: counter?.id,
       name: project.name,
       stitches: counter?.stitches ?? 0,
+      rows: counter?.rows ?? 0,
+      seconds: seconds,
+      runningSince: runningSince?.millisecondsSinceEpoch,
+      widgetSource: counter?.widgetSource,
+      widgetStitches: counter?.widgetStitches ?? 0,
+      widgetRows: counter?.widgetRows ?? 0,
     )));
   }
 
   void _selectCounter(String id) {
-    setState(() {
-      _selectedCounterId = id;
-      _selectedWidgetProjectId = null;
-    });
+    setState(() => _selectedCounterId = id);
     _updateProjectWidget();
   }
 
-  Future<void> _openProject(CrochetProject project) async {
+  Future<CrochetCounter> _ensureProjectCounter(CrochetProject project) async {
+    final existing = _counterForProject(project.id);
+    if (existing != null) return existing;
+    final counter = CrochetCounter(
+      id: 'project-${project.id}', name: project.name, projectId: project.id,
+    );
+    await _state.addCounter(counter);
+    return counter;
+  }
+
+  Future<void> _openProjectCounter(CrochetProject project) async {
+    await _syncWidgetCounts();
+    if (!mounted) return;
+    final counter = await _ensureProjectCounter(project);
+    if (!mounted) return;
+    setState(() {
+      _selectedCounterId = counter.id;
+      _tab = 1;
+    });
+  }
+
+  Future<void> _setWidgetProject(CrochetProject project) async {
+    await _syncWidgetCounts();
+    if (!mounted) return;
+    await _ensureProjectCounter(project);
+    if (!mounted) return;
     _selectedWidgetProjectId = project.id;
     _updateProjectWidget();
-    await _editProject(project);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${project.name} selecionado para o widget.')),
+    );
+  }
+
+  Future<void> _openReference(String reference) async {
+    final url = Uri.tryParse(reference);
+    final isWeb = url?.scheme == 'http' || url?.scheme == 'https';
+    final opened = isWeb ? await _projectWidget.openVideo(reference)
+        : (await OpenFilex.open(reference, type: 'application/pdf')).type == ResultType.done;
+    if (!mounted || opened) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Não foi possível abrir a referência.')),
+    );
   }
 
   Future<void> _checkForUpdates() async {
@@ -288,6 +358,7 @@ class _MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _projectWidget.dispose();
     _state
       ..removeListener(_refresh)
@@ -379,7 +450,10 @@ class _MainShellState extends State<MainShell> {
                   projects: _state.projects,
                   recipes: _state.recipes,
                   onAdd: () => _editProject(),
-                  onEdit: _openProject,
+                  onEdit: _editProject,
+                  onCounter: _openProjectCounter,
+                  onWidget: _setWidgetProject,
+                  onReference: _openReference,
                   onDelete: (id) => _confirmDelete(
                     title: 'Excluir projeto?',
                     message: 'O projeto será removido permanentemente.',
@@ -396,6 +470,11 @@ class _MainShellState extends State<MainShell> {
                   onPause: _state.pauseSession,
                   onResume: _state.resumeSession,
                   onFinish: _state.finishSession,
+                  onDelete: (id) => _confirmDelete(
+                    title: 'Excluir sessão?',
+                    message: 'O tempo dessa sessão será removido do histórico e dos totais.',
+                    onConfirm: () => _state.removeSession(id),
+                  ),
                 ),
                 RecipesScreen(
                   recipes: _state.recipes,
@@ -473,9 +552,11 @@ class _MainShellState extends State<MainShell> {
 
   Future<void> _exportBackup() async {
     try {
+      await _syncWidgetCounts();
       final data = _state.createBackupSnapshot();
       final imagePaths = <String>{
         for (final project in data.projects) ...project.imagePaths,
+        for (final project in data.projects) if (project.pdfPath != null) project.pdfPath!,
         for (final recipe in data.recipes) ...recipe.imagePaths,
       };
       final images = <String, List<int>>{};
@@ -582,6 +663,8 @@ class _MainShellState extends State<MainShell> {
           description: item.description, recipeId: item.recipeId, status: item.status,
           startedAt: item.startedAt, targetDate: item.targetDate, completedAt: item.completedAt,
           imagePaths: item.imagePaths.map(remap).toList(),
+          pdfPath: item.pdfPath == null ? null : remap(item.pdfPath!),
+          videoUrl: item.videoUrl,
         )).toList(),
         recipes: data.recipes.map((item) => CrochetRecipe(
           id: item.id, title: item.title, description: item.description,
@@ -744,6 +827,8 @@ class _MainShellState extends State<MainShell> {
     final name = TextEditingController(text: existing?.name ?? '');
     final description = TextEditingController(text: existing?.description ?? '');
     final images = TextEditingController(text: existing?.imagePaths.join('\n') ?? '');
+    final video = TextEditingController(text: existing?.videoUrl ?? '');
+    var pdfPath = existing?.pdfPath;
     var status = existing?.status ?? 'Em andamento';
     var recipeId = existing?.recipeId;
     var startedAt = existing?.startedAt;
@@ -776,6 +861,48 @@ class _MainShellState extends State<MainShell> {
                       minLines: 2,
                       maxLines: 4,
                       decoration: const InputDecoration(labelText: 'Descrição'),
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: video,
+                      keyboardType: TextInputType.url,
+                      decoration: const InputDecoration(labelText: 'Link do vídeo'),
+                      validator: (value) {
+                        final text = value?.trim() ?? '';
+                        if (text.isEmpty) return null;
+                        final uri = Uri.tryParse(text);
+                        return uri != null && uri.host.isNotEmpty &&
+                            (uri.scheme == 'https' || uri.scheme == 'http')
+                            ? null : 'Informe um link HTTP ou HTTPS.';
+                      },
+                    ),
+                    if (pdfPath != null)
+                      ListTile(
+                        title: const Text('Abrir PDF'),
+                        onTap: () => _openReference(pdfPath!),
+                        trailing: IconButton(
+                          tooltip: 'Remover PDF',
+                          icon: const Icon(Icons.close),
+                          onPressed: () => setDialogState(() => pdfPath = null),
+                        ),
+                      ),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.picture_as_pdf_outlined),
+                      label: Text(pdfPath == null ? 'Anexar PDF' : 'Trocar PDF'),
+                      onPressed: () async {
+                        final picked = await FilePicker.pickFile(
+                          type: FileType.custom, allowedExtensions: ['pdf'],
+                        );
+                        final source = picked?.files.single.path;
+                        if (source == null || !context.mounted) return;
+                        final directory = await getApplicationDocumentsDirectory();
+                        final destination = p.join(directory.path,
+                          'receita-${DateTime.now().microsecondsSinceEpoch}.pdf');
+                        await File(source).copy(destination);
+                        if (context.mounted) {
+                          setDialogState(() => pdfPath = destination);
+                        }
+                      },
                     ),
                     const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
@@ -890,11 +1017,14 @@ class _MainShellState extends State<MainShell> {
         targetDate: targetDate,
         completedAt: status == 'Concluído' ? (existing?.completedAt ?? now) : null,
         imagePaths: _lines(images.text),
+        videoUrl: video.text.trim().isEmpty ? null : video.text.trim(),
+        pdfPath: pdfPath,
       ));
     }
     name.dispose();
     description.dispose();
     images.dispose();
+    video.dispose();
   }
 
   Future<void> _editRecipe([CrochetRecipe? existing]) async {

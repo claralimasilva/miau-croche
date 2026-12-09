@@ -14,6 +14,7 @@ class HistoryScreen extends StatefulWidget {
     required this.onPause,
     required this.onResume,
     required this.onFinish,
+    required this.onDelete,
     required this.formatDuration,
     super.key,
   });
@@ -26,6 +27,7 @@ class HistoryScreen extends StatefulWidget {
   final VoidCallback onPause;
   final VoidCallback onResume;
   final VoidCallback onFinish;
+  final ValueChanged<String> onDelete;
   final String Function(int) formatDuration;
 
   @override
@@ -146,7 +148,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 leading: CircleAvatar(backgroundColor: Theme.of(context).colorScheme.primaryContainer, child: Icon(session.isRunning ? Icons.timer : Icons.history, color: Theme.of(context).colorScheme.onPrimaryContainer)),
                 title: Text(_projectName(session.projectId), style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text('$dateLabel às $timeLabel • $status'),
-                trailing: Text(widget.formatDuration(duration), style: const TextStyle(fontWeight: FontWeight.w700)),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(widget.formatDuration(duration), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    IconButton(
+                      tooltip: 'Excluir sessão',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => widget.onDelete(session.id),
+                    ),
+                  ],
+                ),
               ),
             );
           }),

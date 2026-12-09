@@ -1,5 +1,11 @@
 # Histórico de alterações do Miau Crochê
 
+## 1.0.10
+
+- Exclua sessões acidentais pelo Histórico. O tempo é retirado dos totais.
+- Escolha um projeto para o widget e some pontos e carreiras pela tela inicial, com o tempo do projeto visível.
+- Abra o contador de cada projeto e anexe um PDF ou link de vídeo como referência.
+
 ## 1.0.9
 
 - Corrigido o registro do widget de pontos no seletor da tela inicial do Android.
