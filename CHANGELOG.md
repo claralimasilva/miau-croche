@@ -1,5 +1,10 @@
 # Histórico de alterações do Miau Crochê
 
+## 1.0.5
+
+### Visual
+- O ícone do aplicativo agora usa a mesma patinha arredondada de “Sobre”.
+
 ## 1.0.4
 
 ### Melhorias
@@ -7,3 +12,4 @@
 - O aviso de atualização apresenta os destaques em tópicos e oferece acesso direto à instalação.
 - As configurações mostram “Feito por: Clara Cavalcante” e a versão instalada.
 - Os botões de configurações e backup foram afastados da borda direita.
+
