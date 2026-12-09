@@ -6,8 +6,11 @@ import '../data/crochet_repository.dart';
 import '../domain/models.dart';
 
 class CrochetAppState extends ChangeNotifier {
-  CrochetAppState(this._repository);
+  CrochetAppState(this._repository, {this.onSessionAlertChanged});
+
   final CrochetRepository _repository;
+  final Future<void> Function(String? sessionId, DateTime? alertAt)?
+      onSessionAlertChanged;
   int stitches = 0;
   int rows = 0;
   int elapsedSeconds = 0;
@@ -16,6 +19,10 @@ class CrochetAppState extends ChangeNotifier {
   List<CrochetCounter> counters = [];
   List<WorkSession> sessions = [];
   WorkSession? activeSession;
+  int? _nextSessionMaximumMinutes;
+  int? get sessionMaximumMinutes => activeSession == null
+      ? _nextSessionMaximumMinutes
+      : activeSession!.maximumMinutes;
   final Map<String, List<CrochetCounter>> _counterUndo = {};
   bool isLoaded = false;
   bool get isRunning => activeSession?.isRunning ?? false;
@@ -38,6 +45,7 @@ class CrochetAppState extends ChangeNotifier {
     }
     isLoaded = true;
     if (isRunning) _startTicker();
+    await _syncSessionAlert();
     notifyListeners();
   }
 
@@ -92,6 +100,7 @@ class CrochetAppState extends ChangeNotifier {
     activeSession = _findActiveSession();
     _counterUndo.clear();
     if (isRunning) _startTicker();
+    await _syncSessionAlert();
     notifyListeners();
   }
 
@@ -291,11 +300,13 @@ class CrochetAppState extends ChangeNotifier {
       projectId: projectId,
       startedAt: now,
       resumedAt: now,
+      maximumMinutes: _nextSessionMaximumMinutes,
     );
     sessions = [...sessions, session];
     activeSession = session;
-    await _repository.saveSessions(sessions);
-    _startTicker();
+    _nextSessionMaximumMinutes = null;
+    await _saveSessionChanges();
+    if (isRunning) _startTicker();
     notifyListeners();
   }
 
@@ -305,7 +316,7 @@ class CrochetAppState extends ChangeNotifier {
     _ticker?.cancel();
     final updated = current.pause(DateTime.now());
     _replaceSession(updated);
-    await _repository.saveSessions(sessions);
+    await _saveSessionChanges();
     notifyListeners();
   }
 
@@ -314,8 +325,8 @@ class CrochetAppState extends ChangeNotifier {
     if (current == null || !current.isPaused) return;
     final updated = current.resume(DateTime.now());
     _replaceSession(updated);
-    await _repository.saveSessions(sessions);
-    _startTicker();
+    await _saveSessionChanges();
+    if (isRunning) _startTicker();
     notifyListeners();
   }
 
@@ -325,9 +336,42 @@ class CrochetAppState extends ChangeNotifier {
     _ticker?.cancel();
     final updated = current.finish(DateTime.now());
     _replaceSession(updated);
-    activeSession = null;
-    await _repository.saveSessions(sessions);
+    await _saveSessionChanges();
     notifyListeners();
+  }
+
+  Future<void> resetSession() async {
+    final current = activeSession;
+    if (current == null) return;
+    _ticker?.cancel();
+    sessions = sessions.where((session) => session.id != current.id).toList();
+    activeSession = null;
+    await _saveSessionChanges();
+    notifyListeners();
+  }
+
+  Future<void> setSessionMaximum(int? minutes) async {
+    if (minutes != null && (minutes < 1 || minutes > 1440)) {
+      throw ArgumentError.value(minutes, 'minutes');
+    }
+    final current = activeSession;
+    if (current == null) {
+      _nextSessionMaximumMinutes = minutes;
+    } else {
+      _replaceSession(current.withMaximumMinutes(minutes));
+      await _saveSessionChanges();
+    }
+    notifyListeners();
+  }
+
+  Future<void> _saveSessionChanges() async {
+    await _repository.saveSessions(sessions);
+    await _syncSessionAlert();
+  }
+
+  Future<void> _syncSessionAlert() async {
+    final current = activeSession;
+    await onSessionAlertChanged?.call(current?.id, current?.alertTime);
   }
 
   void _replaceSession(WorkSession updated) {

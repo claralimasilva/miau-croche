@@ -2,7 +2,6 @@
 
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../domain/models.dart';
 
 class RecipesScreen extends StatefulWidget {
@@ -45,7 +44,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Text('Biblioteca de receitas', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: AppColors.ink)),
+        const Text('Biblioteca de receitas', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800)),
         const SizedBox(height: 5),
         const Text('Guarde materiais, medidas e instruções das suas peças.'),
         const SizedBox(height: 16),
@@ -53,7 +52,6 @@ class _RecipesScreenState extends State<RecipesScreen> {
           onPressed: widget.onAdd,
           icon: const Icon(Icons.add),
           label: const Text('Nova receita'),
-          style: FilledButton.styleFrom(backgroundColor: AppColors.pink, foregroundColor: Colors.white),
         ),
         const SizedBox(height: 12),
         TextField(
@@ -64,25 +62,24 @@ class _RecipesScreenState extends State<RecipesScreen> {
           contentPadding: EdgeInsets.zero,
           title: const Text('Mostrar apenas favoritas'),
           value: favoritesOnly,
-          activeThumbColor: AppColors.pink,
           onChanged: (value) => setState(() => favoritesOnly = value),
         ),
         if (filtered.isEmpty)
           Card(child: Padding(
             padding: const EdgeInsets.all(28),
-            child: Column(children: const [
-              Icon(Icons.menu_book_outlined, color: AppColors.pink, size: 42),
-              SizedBox(height: 10),
-              Text('Nenhuma receita encontrada', style: TextStyle(fontWeight: FontWeight.w700)),
-              SizedBox(height: 5),
-              Text('Adicione uma receita ou ajuste a pesquisa.', textAlign: TextAlign.center),
+            child: Column(children: [
+              Icon(Icons.menu_book_outlined, color: Theme.of(context).colorScheme.primary, size: 42),
+              const SizedBox(height: 10),
+              const Text('Nenhuma receita encontrada', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 5),
+              const Text('Adicione uma receita ou ajuste a pesquisa.', textAlign: TextAlign.center),
             ]),
           ))
         else
           ...filtered.map((recipe) => Card(
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  leading: CircleAvatar(backgroundColor: AppColors.palePink, child: const Icon(Icons.menu_book_outlined, color: AppColors.pink)),
+                  leading: CircleAvatar(backgroundColor: Theme.of(context).colorScheme.primaryContainer, child: Icon(Icons.menu_book_outlined, color: Theme.of(context).colorScheme.onPrimaryContainer)),
                   title: Text(recipe.title, style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text([
                     if (recipe.yarn.isNotEmpty) recipe.yarn,
@@ -92,7 +89,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                     IconButton(
                       tooltip: recipe.isFavorite ? 'Remover dos favoritos' : 'Favoritar',
-                      icon: Icon(recipe.isFavorite ? Icons.favorite : Icons.favorite_border, color: AppColors.pink),
+                      icon: Icon(recipe.isFavorite ? Icons.favorite : Icons.favorite_border, color: Theme.of(context).colorScheme.primary),
                       onPressed: () => widget.onFavorite(recipe),
                     ),
                     PopupMenuButton<String>(

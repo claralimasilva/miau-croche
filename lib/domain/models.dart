@@ -136,6 +136,7 @@ class WorkSession {
     this.endedAt,
     this.resumedAt,
     this.durationSeconds = 0,
+    this.maximumMinutes,
   });
 
   final String id;
@@ -145,6 +146,23 @@ class WorkSession {
   final DateTime? resumedAt;
   /// Seconds accumulated before the current running interval.
   final int durationSeconds;
+  final int? maximumMinutes;
+
+  DateTime? get alertTime {
+    final maximum = maximumMinutes;
+    if (!isRunning || maximum == null) return null;
+    return resumedAt!.add(Duration(minutes: maximum, seconds: -durationSeconds));
+  }
+
+  WorkSession withMaximumMinutes(int? minutes) => WorkSession(
+        id: id,
+        projectId: projectId,
+        startedAt: startedAt,
+        endedAt: endedAt,
+        resumedAt: resumedAt,
+        durationSeconds: durationSeconds,
+        maximumMinutes: minutes,
+      );
 
   bool get isRunning => endedAt == null && resumedAt != null;
   bool get isPaused => endedAt == null && resumedAt == null;
@@ -163,6 +181,7 @@ class WorkSession {
       projectId: projectId,
       startedAt: startedAt,
       durationSeconds: elapsedSecondsAt(now),
+      maximumMinutes: maximumMinutes,
     );
   }
 
@@ -174,6 +193,7 @@ class WorkSession {
       startedAt: startedAt,
       durationSeconds: durationSeconds,
       resumedAt: now,
+      maximumMinutes: maximumMinutes,
     );
   }
 
@@ -184,6 +204,7 @@ class WorkSession {
       projectId: projectId,
       startedAt: startedAt,
       durationSeconds: elapsedSecondsAt(now),
+      maximumMinutes: maximumMinutes,
       endedAt: now,
     );
   }
@@ -195,6 +216,7 @@ class WorkSession {
         'endedAt': endedAt?.toIso8601String(),
         'resumedAt': resumedAt?.toIso8601String(),
         'durationSeconds': durationSeconds,
+        if (maximumMinutes != null) 'maximumMinutes': maximumMinutes,
       };
 
   factory WorkSession.fromJson(Map<String, dynamic> json) => WorkSession(
@@ -210,6 +232,7 @@ class WorkSession {
             ? null
             : DateTime.parse(json['resumedAt'] as String),
         durationSeconds: json['durationSeconds'] as int? ?? 0,
+        maximumMinutes: json['maximumMinutes'] as int?,
       );
 }
 

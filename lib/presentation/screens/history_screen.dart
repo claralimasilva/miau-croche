@@ -2,7 +2,6 @@
 
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../domain/models.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -48,7 +47,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Text('Tempo e histórico', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: AppColors.ink)),
+        const Text('Tempo e histórico', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800)),
         const SizedBox(height: 5),
         const Text('Acompanhe o tempo dedicado a cada peça.'),
         const SizedBox(height: 16),
@@ -81,13 +80,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     onPressed: () => widget.onStart(_projectId),
                     icon: const Icon(Icons.play_arrow_rounded),
                     label: const Text('Iniciar sessão'),
-                    style: FilledButton.styleFrom(backgroundColor: AppColors.pink, foregroundColor: Colors.white),
                   ),
                 ),
               ] else ...[
-                Text(_projectName(active.projectId), style: const TextStyle(color: AppColors.pink, fontWeight: FontWeight.w700)),
+                Text(_projectName(active.projectId), style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
-                Center(child: Text(widget.formatDuration(elapsed), style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w800, color: AppColors.ink))),
+                Center(child: Text(widget.formatDuration(elapsed), style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w800))),
                 const SizedBox(height: 12),
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(
@@ -100,7 +98,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     onPressed: widget.onFinish,
                     icon: const Icon(Icons.stop_rounded),
                     label: const Text('Encerrar'),
-                    style: FilledButton.styleFrom(backgroundColor: AppColors.pink, foregroundColor: Colors.white),
                   )),
                 ]),
               ],
@@ -108,7 +105,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
         ),
         const SizedBox(height: 18),
-        const Text('Tempo por projeto', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink)),
+        const Text('Tempo por projeto', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
         if (widget.projects.isEmpty)
           const Card(child: Padding(
@@ -130,7 +127,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             );
           }),
         const SizedBox(height: 18),
-        const Text('Histórico de sessões', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.ink)),
+        const Text('Histórico de sessões', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
         if (sessions.isEmpty)
           const Card(child: Padding(
@@ -146,7 +143,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             final status = session.endedAt != null ? 'Encerrada' : session.isRunning ? 'Em andamento' : 'Pausada';
             return Card(
               child: ListTile(
-                leading: CircleAvatar(backgroundColor: AppColors.palePink, child: Icon(session.isRunning ? Icons.timer : Icons.history, color: AppColors.pink)),
+                leading: CircleAvatar(backgroundColor: Theme.of(context).colorScheme.primaryContainer, child: Icon(session.isRunning ? Icons.timer : Icons.history, color: Theme.of(context).colorScheme.onPrimaryContainer)),
                 title: Text(_projectName(session.projectId), style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text('$dateLabel às $timeLabel • $status'),
                 trailing: Text(widget.formatDuration(duration), style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -177,7 +174,7 @@ class _MetricCard extends StatelessWidget {
     child: Padding(
       padding: const EdgeInsets.all(14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, color: AppColors.pink),
+        Icon(icon, color: Theme.of(context).colorScheme.primary),
         const SizedBox(height: 8),
         Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
         Text(label, style: const TextStyle(fontSize: 12), maxLines: 2),

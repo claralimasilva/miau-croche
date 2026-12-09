@@ -11,9 +11,35 @@ class AppNotifications {
     }
   }
 
+  static Future<void> syncSessionLimit(String? sessionId, DateTime? alertTime) async {
+    try {
+      await _channel.invokeMethod<void>('syncSessionLimit', {
+        'sessionId': sessionId,
+        'alertAt': alertTime?.millisecondsSinceEpoch,
+      });
+    } on MissingPluginException {
+      // O alarme da sessão só está disponível no Android.
+    }
+  }
+
+  static Future<bool> canSchedulePreciseAlerts() async {
+    try {
+      return await _channel.invokeMethod<bool>('canSchedulePreciseAlerts') ?? true;
+    } on MissingPluginException {
+      return true;
+    }
+  }
+
+  static Future<void> openPreciseAlertSettings() =>
+      _channel.invokeMethod<void>('openPreciseAlertSettings');
+
   static Future<bool> requestPermission() async {
-    return await _channel.invokeMethod<bool>('requestNotificationPermission') ??
-        false;
+    try {
+      return await _channel.invokeMethod<bool>('requestNotificationPermission') ??
+          false;
+    } on MissingPluginException {
+      return false;
+    }
   }
 
   static Future<void> showTestNotification() =>

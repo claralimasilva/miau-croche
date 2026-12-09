@@ -2,7 +2,6 @@
 
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../widgets.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -34,8 +33,11 @@ class HomeScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFFFE6EF), Color(0xFFFFF3F7)],
+              gradient: LinearGradient(
+                colors: [
+                  Theme.of(context).colorScheme.primaryContainer,
+                  Theme.of(context).colorScheme.surfaceContainerLow,
+                ],
               ),
               borderRadius: BorderRadius.circular(26),
             ),
@@ -47,23 +49,17 @@ class HomeScreen extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 23,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.ink,
                   ),
                 ),
                 const SizedBox(height: 6),
                 const Text(
                   'Seu cantinho para organizar e acompanhar o crochê.',
-                  style: TextStyle(color: AppColors.ink),
                 ),
                 const SizedBox(height: 18),
                 FilledButton.icon(
                   onPressed: onOpenCounter,
                   icon: const Icon(Icons.add),
                   label: const Text('Abrir contador'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.pink,
-                    foregroundColor: Colors.white,
-                  ),
                 ),
               ],
             ),
@@ -100,7 +96,6 @@ class HomeScreen extends StatelessWidget {
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
-              color: AppColors.ink,
             ),
           ),
           const SizedBox(height: 10),
@@ -136,7 +131,7 @@ class _QuickLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
         child: ListTile(
-          leading: Icon(icon, color: AppColors.pink),
+          leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
           title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
           subtitle: Text(subtitle),
           trailing: const Icon(Icons.chevron_right),

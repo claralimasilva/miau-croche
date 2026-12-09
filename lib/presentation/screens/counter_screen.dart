@@ -1,9 +1,10 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../domain/models.dart';
+import '../../services/app_notifications.dart';
 import '../widgets.dart';
 
 class CounterScreen extends StatelessWidget {
@@ -14,7 +15,10 @@ class CounterScreen extends StatelessWidget {
     required this.timeLabel,
     required this.isRunning,
     required this.hasActiveSession,
+    required this.maximumMinutes,
+    required this.onSetMaximumMinutes,
     required this.onFinishTimer,
+    required this.onResetTimer,
     required this.onSelectCounter,
     required this.onAddCounter,
     required this.onIncrementStitch,
@@ -33,7 +37,10 @@ class CounterScreen extends StatelessWidget {
   final String timeLabel;
   final bool isRunning;
   final bool hasActiveSession;
+  final int? maximumMinutes;
+  final Future<void> Function(int?) onSetMaximumMinutes;
   final VoidCallback onFinishTimer;
+  final VoidCallback onResetTimer;
   final ValueChanged<String> onSelectCounter;
   final VoidCallback onAddCounter;
   final VoidCallback onIncrementStitch;
@@ -43,6 +50,109 @@ class CounterScreen extends StatelessWidget {
   final VoidCallback onUndo;
   final VoidCallback onToggleTimer;
   final VoidCallback onReset;
+
+  Future<void> _editMaximum(BuildContext context) async {
+    final formKey = GlobalKey<FormState>();
+    var value = maximumMinutes?.toString() ?? '';
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Tempo máximo da sessão'),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            initialValue: value,
+            decoration: const InputDecoration(
+              labelText: 'Minutos',
+              helperText: 'O app avisa quando o tempo acabar.',
+            ),
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            autofocus: true,
+            onChanged: (text) => value = text,
+            validator: (text) {
+              final minutes = int.tryParse(text ?? '');
+              if (minutes == null || minutes < 1 || minutes > 1440) {
+                return 'Informe entre 1 e 1.440 minutos.';
+              }
+              return null;
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancelar'),
+          ),
+          if (maximumMinutes != null)
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, ''),
+              child: const Text('Remover limite'),
+            ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.pop(dialogContext, value);
+              }
+            },
+            child: const Text('Salvar'),
+          ),
+        ],
+      ),
+    );
+    if (result == null || !context.mounted) return;
+
+    final minutes = int.tryParse(result);
+    if (minutes != null) await AppNotifications.requestPermission();
+    await onSetMaximumMinutes(minutes);
+    if (minutes == null || await AppNotifications.canSchedulePreciseAlerts()) {
+      return;
+    }
+    if (!context.mounted) return;
+
+    final openSettings = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Aviso no horário exato'),
+        content: const Text(
+          'Permita alarmes e lembretes para receber o aviso na hora certa, '
+          'mesmo com a tela bloqueada. Sem essa permissão, o Android pode atrasar o aviso.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Depois'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Abrir configurações'),
+          ),
+        ],
+      ),
+    );
+    if (openSettings == true) await AppNotifications.openPreciseAlertSettings();
+  }
+
+  Future<void> _confirmResetTimer(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Zerar cronômetro?'),
+        content: const Text('O tempo da sessão atual será descartado.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Zerar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) onResetTimer();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,14 +171,15 @@ class CounterScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Text('Contadores de crochê', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.ink)),
+        const Text('Contadores de crochê', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
         const Text('Crie contadores independentes para cada peça ou etapa.'),
         const SizedBox(height: 16),
         Row(children: [
           Expanded(
             child: DropdownButtonFormField<String>(
-              value: selected.id,
+              key: ValueKey(selected.id),
+              initialValue: selected.id,
               decoration: const InputDecoration(labelText: 'Contador'),
               items: counters.map((counter) {
                 final owner = _projectFor(projects, counter.projectId);
@@ -82,7 +193,7 @@ class CounterScreen extends StatelessWidget {
         ]),
         if (project != null) Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Text('Projeto: ${project.name}', style: const TextStyle(color: AppColors.pink, fontWeight: FontWeight.w700)),
+          child: Text('Projeto: ${project.name}', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700)),
         ),
         const SizedBox(height: 16),
         CounterCard(
@@ -114,11 +225,19 @@ class CounterScreen extends StatelessWidget {
               const SizedBox(height: 10),
               Center(child: Text(timeLabel, style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800))),
               const SizedBox(height: 12),
+              Center(
+                child: TextButton.icon(
+                  onPressed: () => _editMaximum(context),
+                  icon: const Icon(Icons.notifications_none_rounded),
+                  label: Text(maximumMinutes == null
+                      ? 'Definir tempo máximo'
+                      : 'Tempo máximo · $maximumMinutes min'),
+                ),
+              ),
               SizedBox(width: double.infinity, child: FilledButton.icon(
                 onPressed: onToggleTimer,
                 icon: Icon(isRunning ? Icons.pause_rounded : Icons.play_arrow_rounded),
                 label: Text(isRunning ? 'Pausar' : hasActiveSession ? 'Retomar' : 'Iniciar'),
-                style: FilledButton.styleFrom(backgroundColor: AppColors.pink, foregroundColor: Colors.white),
               )),
               if (hasActiveSession) ...[
                 const SizedBox(height: 8),
@@ -128,6 +247,14 @@ class CounterScreen extends StatelessWidget {
                     onPressed: onFinishTimer,
                     icon: const Icon(Icons.stop_rounded),
                     label: const Text('Encerrar sessão'),
+                  ),
+                ),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton.icon(
+                    onPressed: () => _confirmResetTimer(context),
+                    icon: const Icon(Icons.restart_alt),
+                    label: const Text('Zerar cronômetro'),
                   ),
                 ),
               ],
@@ -179,8 +306,8 @@ class _GoalProgress extends StatelessWidget {
       ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(
         value: progress,
         minHeight: 9,
-        backgroundColor: AppColors.palePink,
-        color: AppColors.pink,
+        backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+        color: Theme.of(context).colorScheme.primary,
       )),
     ]),
   );

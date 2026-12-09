@@ -2,7 +2,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import '../../core/theme/app_theme.dart';
 import '../../services/app_notifications.dart';
 import '../../services/app_updater.dart';
 
@@ -108,7 +107,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         body: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            const Text('Atualizações', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: AppColors.ink)),
+            const Text('Atualizações', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
             const Text('O aplicativo consulta as Releases públicas do GitHub sem interromper seu uso.'),
             const SizedBox(height: 12),
@@ -145,13 +144,13 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
               ),
             ),
             const SizedBox(height: 22),
-            const Text('Notificações', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: AppColors.ink)),
+            const Text('Notificações', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
             const Text('O Miau Crochê usa um canal próprio com som e vibração. Você pode testar o alerta abaixo.'),
             const SizedBox(height: 12),
             Card(
               child: ListTile(
-                leading: const Icon(Icons.notifications_active_outlined, color: AppColors.pink),
+                leading: Icon(Icons.notifications_active_outlined, color: Theme.of(context).colorScheme.primary),
                 title: const Text('Testar notificação'),
                 subtitle: const Text('O Android pode solicitar permissão para exibir notificações.'),
                 trailing: const Icon(Icons.chevron_right),
@@ -160,23 +159,23 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
             ),
             if (_status != null) ...[
               const SizedBox(height: 12),
-              Text(_status!, style: const TextStyle(color: AppColors.ink)),
+              Text(_status!),
             ],
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Text(_error!, style: const TextStyle(color: Colors.red)),
+              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             ],
             const SizedBox(height: 22),
-            const Text('Sobre', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: AppColors.ink)),
+            const Text('Sobre', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
             const SizedBox(height: 10),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(18),
                 child: Column(
                   children: [
-                    const Icon(Icons.pets_rounded, color: AppColors.pink, size: 28),
+                    Icon(Icons.pets_rounded, color: Theme.of(context).colorScheme.primary, size: 28),
                     const SizedBox(height: 8),
-                    const Text('Miau Crochê', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.ink)),
+                    const Text('Miau Crochê', style: TextStyle(fontWeight: FontWeight.w800)),
                     const SizedBox(height: 4),
                     const Text('Feito por: Clara Cavalcante', textAlign: TextAlign.center),
                     const SizedBox(height: 4),
