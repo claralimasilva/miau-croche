@@ -16,37 +16,49 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare automatic release tag
+        with:
+          fetch-depth: 0
+      - name: Prepare automatic release version
         id: release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: bash
         run: |
-          set -euo pipefail
-          tag="$(python3 - <<'PY'
+          python3 - <<'PY'
+          import os
+          import re
+          import subprocess
           from pathlib import Path
 
-          version_line = next(
-              (line for line in Path("pubspec.yaml").read_text().splitlines()
-               if line.startswith("version:")),
-              None,
-          )
-          if version_line is None:
-              raise SystemExit("Could not read app version from pubspec.yaml.")
-          version = version_line.split(":", 1)[1].strip().strip(chr(34) + chr(39)).split("+", 1)[0]
-          parts = version.split(".")
-          if len(parts) != 3 or not all(part.isdigit() for part in parts):
-              raise SystemExit(f"Expected a stable x.y.z app version, found: {version!r}")
-          print(f"v{version}")
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True).strip()
+
+          manifest = Path("pubspec.yaml").read_text()
+          configured = re.search(r"^version:\s*(\d+)\.(\d+)\.(\d+)\+(\d+)\s*$", manifest, re.MULTILINE)
+          if configured is None:
+              raise SystemExit("Expected version: x.y.z+build in pubspec.yaml.")
+          *version_parts, configured_build = map(int, configured.groups())
+          version = tuple(version_parts)
+          tagged_versions = [
+              (tuple(map(int, tag[1:].split("."))), tag)
+              for tag in git("tag", "--list").splitlines()
+              if re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag)
+          ]
+
+          if tagged_versions:
+              latest, latest_tag = max(tagged_versions)
+              if subprocess.run(["git", "merge-base", "--is-ancestor", "HEAD", latest_tag]).returncode == 0:
+                  print(f"{latest_tag} already covers this commit. Skipping publication.")
+                  raise SystemExit(0)
+              version = max(version, (latest[0], latest[1], latest[2] + 1))
+
+          version_name = ".".join(map(str, version))
+          # v1.0.6 shipped with Android versionCode 7. Count commits on main
+          # since that release so versionCode keeps increasing across builds.
+          build = max(configured_build, 7 + int(git("rev-list", "--first-parent", "--count", "v1.0.6..HEAD")))
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
+              print(f"tag=v{version_name}", f"version={version_name}", f"build={build}",
+                    "should_publish=true", sep="\n", file=output)
           PY
-          )"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
-            echo "should_publish=false" >> "$GITHUB_OUTPUT"
-            echo "Tag $tag already exists; skipping release publication."
-          else
-            echo "should_publish=true" >> "$GITHUB_OUTPUT"
-            echo "Prepared automatic release $tag."
-          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -134,7 +146,15 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: flutter build apk --release
+          SHOULD_PUBLISH: ${{ steps.release.outputs.should_publish }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_BUILD: ${{ steps.release.outputs.build }}
+        run: |
+          if [ "$SHOULD_PUBLISH" = "true" ]; then
+            flutter build apk --release --build-name="$RELEASE_VERSION" --build-number="$RELEASE_BUILD"
+          else
+            flutter build apk --release
+          fi
       - name: Name APK for distribution
         run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/miau-croche.apk
       - name: Generate SHA-256 checksum
@@ -148,30 +168,32 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Prepare release changelog
+        id: changelog
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.release.outputs.should_publish == 'true'
         run: |
           python3 - <<'PY'
+          import os
           from pathlib import Path
 
-          version = next(
-              line.split(":", 1)[1].strip().split("+", 1)[0]
-              for line in Path("pubspec.yaml").read_text().splitlines()
-              if line.startswith("version:")
-          )
+          version = os.environ["RELEASE_VERSION"]
           lines = Path("CHANGELOG.md").read_text().splitlines()
           section = f"## {version}"
           try:
               start = next(index for index, line in enumerate(lines) if line.strip() == section) + 1
           except StopIteration:
-              raise SystemExit(f"Missing CHANGELOG.md section for {version}.")
+              raise SystemExit(0)
           end = next(
               (index for index in range(start, len(lines)) if lines[index].startswith("## ")),
               len(lines),
           )
           notes = "\n".join(lines[start:end]).strip()
           if not notes:
-              raise SystemExit(f"CHANGELOG.md section for {version} is empty.")
+              raise SystemExit(0)
           Path("release-notes.md").write_text(notes + "\n")
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
+              print("body_path=release-notes.md", "has_notes=true", sep="\n", file=output)
           PY
       - name: Publish GitHub Release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.release.outputs.should_publish == 'true'
@@ -179,8 +201,8 @@ jobs:
         with:
           tag_name: ${{ steps.release.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          body_path: release-notes.md
-          generate_release_notes: false
+          body_path: ${{ steps.changelog.outputs.body_path }}
+          generate_release_notes: ${{ steps.changelog.outputs.has_notes != 'true' }}
           files: |
             build/app/outputs/flutter-apk/miau-croche.apk
             build/app/outputs/flutter-apk/miau-croche.apk.sha256

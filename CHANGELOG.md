@@ -1,5 +1,11 @@
 # Histórico de alterações do Miau Crochê
 
+## 1.0.7
+
+- O modo escuro acompanha o tema do aparelho.
+- O widget Android mostra os pontos do projeto em uso e abre o projeto ao tocar.
+- O cronômetro avisa quando a sessão chega ao limite de tempo configurado.
+
 ## 1.0.6
 
 ### Visual
