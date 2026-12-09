@@ -168,10 +168,10 @@ jobs:
               (index for index in range(start, len(lines)) if lines[index].startswith("## ")),
               len(lines),
           )
-          notes = "\\n".join(lines[start:end]).strip()
+          notes = "\n".join(lines[start:end]).strip()
           if not notes:
               raise SystemExit(f"CHANGELOG.md section for {version} is empty.")
-          Path("release-notes.md").write_text(notes + "\\n")
+          Path("release-notes.md").write_text(notes + "\n")
           PY
       - name: Publish GitHub Release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.release.outputs.should_publish == 'true'
