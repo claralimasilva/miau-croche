@@ -3,7 +3,7 @@
 ## 1.0.4
 
 ### Melhorias
-- A tela inicial agora mostra o que mudou assim que detecta uma nova versão.
-- O aviso apresenta um changelog legível, com os destaques da atualização e um atalho para instalar.
+- A tela inicial agora mostra o que mudou assim que detecta uma nova versão, como no Miau Remédios.
+- O aviso de atualização apresenta os destaques em tópicos e oferece acesso direto à instalação.
 - As configurações mostram “Feito por: Clara Cavalcante” e a versão instalada.
-- Os botões de configurações e backup ganharam espaço da borda direita.
+- Os botões de configurações e backup foram afastados da borda direita.
