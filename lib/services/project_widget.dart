@@ -44,7 +44,9 @@ class ProjectWidget {
 
   Future<void> update(List<WidgetProject> projects, {String? selectCounterId}) async {
     if (!Platform.isAndroid || (selectCounterId == null &&
-        listEquals(projects, _lastProjects))) return;
+        listEquals(projects, _lastProjects))) {
+      return;
+    }
 
     _lastProjects = projects;
     await _call<void>('updateProjects', {
