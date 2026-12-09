@@ -1,5 +1,10 @@
 # Histórico de alterações do Miau Crochê
 
+## 1.0.12
+
+- Nomes longos cabem no seletor de contadores, sem sobrepor a seta ou o botão de adicionar.
+- O seletor evita repetir o nome do projeto quando ele é igual ao nome do contador.
+
 ## 1.0.11
 
 - As setas do widget alternam entre o contador geral e os contadores ou projetos salvos.
