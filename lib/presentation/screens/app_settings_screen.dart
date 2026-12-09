@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/app_notifications.dart';
 import '../../services/app_updater.dart';
@@ -14,6 +15,7 @@ class AppSettingsScreen extends StatefulWidget {
 
 class _AppSettingsScreenState extends State<AppSettingsScreen> {
   final _updater = AppUpdater();
+  late final Future<PackageInfo> _packageInfo;
   ReleaseUpdate? _update;
   bool _checking = false;
   bool _downloading = false;
@@ -24,6 +26,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   @override
   void initState() {
     super.initState();
+    _packageInfo = PackageInfo.fromPlatform();
     _check(silent: true);
   }
 
@@ -163,6 +166,31 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
               const SizedBox(height: 12),
               Text(_error!, style: const TextStyle(color: Colors.red)),
             ],
+            const SizedBox(height: 22),
+            const Text('Sobre', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: AppColors.ink)),
+            const SizedBox(height: 10),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  children: [
+                    const Icon(Icons.pets_rounded, color: AppColors.pink, size: 28),
+                    const SizedBox(height: 8),
+                    const Text('Miau Crochê', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.ink)),
+                    const SizedBox(height: 4),
+                    const Text('Feito por: Clara Cavalcante', textAlign: TextAlign.center),
+                    const SizedBox(height: 4),
+                    FutureBuilder<PackageInfo>(
+                      future: _packageInfo,
+                      builder: (context, snapshot) => Text(
+                        'Versão ${snapshot.data?.version ?? '—'}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       );
