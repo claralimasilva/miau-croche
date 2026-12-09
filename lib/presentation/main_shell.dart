@@ -893,7 +893,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         final picked = await FilePicker.pickFile(
                           type: FileType.custom, allowedExtensions: ['pdf'],
                         );
-                        final source = picked?.files.single.path;
+                        final source = picked?.path;
                         if (source == null || !context.mounted) return;
                         final directory = await getApplicationDocumentsDirectory();
                         final destination = p.join(directory.path,
