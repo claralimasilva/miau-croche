@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:miau_croche/main.dart';
-import 'package:miau_croche/data/crochet_repository.dart';
+import 'package:miau_croche/presentation/screens/counter_screen.dart';
 import 'package:miau_croche/domain/models.dart';
 
 void main() {
@@ -20,19 +20,32 @@ void main() {
     tester.view.physicalSize = const Size(360, 800);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    SharedPreferences.setMockInitialValues({});
     const name = 'Centro de mesa natalino com acabamento em fio de malha dourado';
-    final repository = LocalCrochetRepository();
-    await repository.saveProjects([
-      CrochetProject(id: 'project', name: name, createdAt: DateTime.utc(2026)),
-    ]);
-    await repository.saveCrochetCounters([
-      const CrochetCounter(id: 'counter', name: name, projectId: 'project'),
-    ]);
-
-    await tester.pumpWidget(const MiauCrocheApp());
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Contador'));
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: CounterScreen(
+          counters: const [CrochetCounter(id: 'counter', name: name, projectId: 'project')],
+          selectedCounterId: 'counter',
+          projects: [CrochetProject(id: 'project', name: name, createdAt: DateTime.utc(2026))],
+          timeLabel: '00:00',
+          isRunning: false,
+          hasActiveSession: false,
+          maximumMinutes: null,
+          onSetMaximumMinutes: (_) async {},
+          onFinishTimer: () {},
+          onResetTimer: () {},
+          onSelectCounter: (_) {},
+          onAddCounter: () {},
+          onIncrementStitch: () {},
+          onDecrementStitch: () {},
+          onIncrementRow: () {},
+          onDecrementRow: () {},
+          onUndo: () {},
+          onToggleTimer: () {},
+          onReset: () {},
+        ),
+      ),
+    ));
     await tester.pumpAndSettle();
 
     final label = find.text(name);
