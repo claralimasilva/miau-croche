@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 
 class AppNotifications {
@@ -12,13 +14,16 @@ class AppNotifications {
   }
 
   static Future<void> syncSessionLimit(String? sessionId, DateTime? alertTime) async {
+    if (!Platform.isAndroid) return;
     try {
       await _channel.invokeMethod<void>('syncSessionLimit', {
         'sessionId': sessionId,
         'alertAt': alertTime?.millisecondsSinceEpoch,
       });
     } on MissingPluginException {
-      // O alarme da sessão só está disponível no Android.
+      // O canal nativo pode estar indisponível.
+    } on PlatformException {
+      // Uma falha no agendamento não impede o uso do cronômetro.
     }
   }
 
