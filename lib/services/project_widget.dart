@@ -1,10 +1,11 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 typedef WidgetProject = ({
-  String projectId,
-  String? counterId,
+  String? projectId,
+  String counterId,
   String name,
   int stitches,
   int rows,
@@ -18,55 +19,53 @@ typedef WidgetProject = ({
 class ProjectWidget {
   static const _channel = MethodChannel('com.clara.miaucroche/project_widget');
 
-  WidgetProject? _lastProject;
-  bool _hasPublished = false;
+  List<WidgetProject> _lastProjects = const [];
 
-  Future<({String? projectId, String? counterId})?> initialize(
-    void Function(String?) onOpen,
+  Future<void> initialize(
+    void Function(String? projectId, String? counterId) onOpen,
   ) async {
-    if (!Platform.isAndroid) return null;
+    if (!Platform.isAndroid) return;
 
-    Future<Map<Object?, Object?>?> readState() async {
+    Future<void> readState() async {
       final state = await _call<Map<Object?, Object?>>('readState');
       if (state?.containsKey('launchProjectId') ?? false) {
-        onOpen(state!['launchProjectId'] as String?);
+        onOpen(
+          state!['launchProjectId'] as String?,
+          state['launchCounterId'] as String?,
+        );
       }
-      return state;
     }
 
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'launchAvailable') await readState();
     });
-    final state = await readState();
-    return (
-      projectId: state?['projectId'] as String?,
-      counterId: state?['counterId'] as String?,
-    );
+    await readState();
   }
 
-  Future<void> update(WidgetProject? project) async {
-    if (!Platform.isAndroid || (_hasPublished && project == _lastProject)) {
+  Future<void> update(List<WidgetProject> projects, {String? selectCounterId}) async {
+    if (!Platform.isAndroid || (selectCounterId == null &&
+        listEquals(projects, _lastProjects))) {
       return;
     }
-    _hasPublished = true;
-    _lastProject = project;
-    await _call<void>(
-      'updateProject',
-      project == null
-          ? null
-          : {
-              'projectId': project.projectId,
-              'counterId': project.counterId,
-              'name': project.name,
-              'stitches': project.stitches,
-              'rows': project.rows,
-              'seconds': project.seconds,
-              'runningSince': project.runningSince,
-              'widgetSource': project.widgetSource,
-              'widgetStitches': project.widgetStitches,
-              'widgetRows': project.widgetRows,
-            },
-    );
+
+    _lastProjects = projects;
+    await _call<void>('updateProjects', {
+      'selectCounterId': selectCounterId,
+      'projects': [
+        for (final item in projects) {
+          'projectId': item.projectId,
+          'counterId': item.counterId,
+          'name': item.name,
+          'stitches': item.stitches,
+          'rows': item.rows,
+          'seconds': item.seconds,
+          'runningSince': item.runningSince,
+          'widgetSource': item.widgetSource,
+          'widgetStitches': item.widgetStitches,
+          'widgetRows': item.widgetRows,
+        },
+      ],
+    });
   }
 
   Future<Map<Object?, Object?>> readCounts() async =>

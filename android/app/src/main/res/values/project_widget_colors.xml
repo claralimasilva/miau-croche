@@ -1,0 +1,6 @@
+<resources>
+    <color name="project_widget_surface">#FFF0F7</color>
+    <color name="project_widget_button_surface">#F5D8E9</color>
+    <color name="project_widget_main_text">#513647</color>
+    <color name="project_widget_accent">#6F2451</color>
+</resources>

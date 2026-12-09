@@ -1,5 +1,10 @@
 # Histórico de alterações do Miau Crochê
 
+## 1.0.11
+
+- As setas do widget alternam entre o contador geral e os contadores ou projetos salvos.
+- O widget acompanha o modo claro ou escuro do Android.
+
 ## 1.0.10
 
 - Exclua sessões acidentais pelo Histórico. O tempo é retirado dos totais.
