@@ -5,4 +5,9 @@
     <color name="project_widget_accent">#6F2451</color>
     <color name="project_widget_surface_end">#FFE0F0</color>
     <color name="project_widget_border">#EFC4DD</color>
+    <color name="project_widget_tag_surface">#F7DEDB</color>
+    <color name="project_widget_paws_surface">#F8E4F2</color>
+    <color name="project_widget_metric_surface">#F1CFDF</color>
+    <color name="project_widget_seam">#CB91A6</color>
+    <color name="project_widget_filled_text">#51243B</color>
 </resources>
