@@ -119,7 +119,7 @@ class ProjectWidgetProvider : AppWidgetProvider() {
                 setInt(R.id.widget_root, "setBackgroundResource", theme.background)
                 setImageViewResource(R.id.widget_icon, theme.icon)
                 setOnClickPendingIntent(R.id.widget_icon, configure)
-                setContentDescription(R.id.widget_icon, context.getString(R.string.project_widget_theme))
+                setOnClickPendingIntent(R.id.widget_theme_button, configure)
                 setViewVisibility(R.id.widget_corner, if (theme == ProjectWidgetTheme.PAWS &&
                     layout != R.layout.project_widget_compact && layout != R.layout.project_widget_strip
                 ) View.VISIBLE else View.GONE)

@@ -10,6 +10,7 @@
     <string name="project_widget_previous">Contador anterior</string>
     <string name="project_widget_next">Próximo contador</string>
     <string name="project_widget_theme">Tema do widget</string>
+    <string name="project_widget_theme_short">Tema</string>
     <string name="project_widget_yarn">Novelo</string>
     <string name="project_widget_tag">Etiqueta</string>
     <string name="project_widget_paws">Patinhas</string>
