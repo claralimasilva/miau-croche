@@ -2,6 +2,16 @@
 
 Aplicativo Android desenvolvido em Flutter para organizar projetos de crochê, acompanhar receitas, contar pontos e carreiras e registrar o tempo dedicado a cada peça.
 
+## Capturas de tela
+
+Telas do app com dados de exemplo.
+
+| Tela | Modo claro | Modo escuro |
+| --- | --- | --- |
+| Projetos | <img src="docs/capturas/projetos-claro.webp" width="200" alt="Lista de projetos com busca e filtro por status, em modo claro"> | <img src="docs/capturas/projetos-escuro.webp" width="200" alt="Lista de projetos com busca e filtro por status, em modo escuro"> |
+| Contador | <img src="docs/capturas/contador-claro.webp" width="200" alt="Contador de pontos e carreiras com metas, em modo claro"> | <img src="docs/capturas/contador-escuro.webp" width="200" alt="Contador de pontos e carreiras com metas, em modo escuro"> |
+| Cronômetro | <img src="docs/capturas/cronometro-claro.webp" width="200" alt="Cronômetro de sessão em andamento com limite de tempo, em modo claro"> | <img src="docs/capturas/cronometro-escuro.webp" width="200" alt="Cronômetro de sessão em andamento com limite de tempo, em modo escuro"> |
+
 ## Funcionalidades
 
 ### Projetos e receitas
