@@ -9,4 +9,10 @@
     <string name="project_widget_add_row">+ Carreira</string>
     <string name="project_widget_previous">Contador anterior</string>
     <string name="project_widget_next">Próximo contador</string>
+    <string name="project_widget_theme">Tema do widget</string>
+    <string name="project_widget_yarn">Novelo</string>
+    <string name="project_widget_tag">Etiqueta</string>
+    <string name="project_widget_paws">Patinhas</string>
+    <string name="project_widget_points_short">pt</string>
+    <string name="project_widget_rows_short">carr</string>
 </resources>
