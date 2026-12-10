@@ -129,7 +129,7 @@ class ProjectWidgetProvider : AppWidgetProvider() {
                         R.color.project_widget_accent
                     } else R.color.project_widget_filled_text
                     if (Build.VERSION.SDK_INT >= 31) {
-                        setColorInt(id, "setTextColor", color)
+                        setColor(id, "setTextColor", color)
                     } else {
                         setTextColor(id, context.getColor(color))
                     }
