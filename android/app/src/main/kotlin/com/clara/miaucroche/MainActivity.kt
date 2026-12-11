@@ -56,6 +56,13 @@ class MainActivity : FlutterActivity() {
                         } else false
                         result.success(opened)
                     }
+                    "openThemeSettings" -> {
+                        val hasWidgets = ProjectWidgetThemeActivity.widgetIds(this@MainActivity).isNotEmpty()
+                        if (hasWidgets) {
+                            startActivity(Intent(this@MainActivity, ProjectWidgetThemeActivity::class.java))
+                        }
+                        result.success(hasWidgets)
+                    }
                     "requestPin" -> {
                         val manager = AppWidgetManager.getInstance(this@MainActivity)
                         val requested = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&

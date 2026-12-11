@@ -76,6 +76,9 @@ class ProjectWidget {
   Future<bool> openVideo(String url) async =>
       Platform.isAndroid && (await _call<bool>('openVideo', url) ?? false);
 
+  Future<bool> openThemeSettings() async =>
+      Platform.isAndroid && (await _call<bool>('openThemeSettings') ?? false);
+
   Future<bool> requestPin() async =>
       Platform.isAndroid && (await _call<bool>('requestPin') ?? false);
 
