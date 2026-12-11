@@ -116,6 +116,14 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     }
   }
 
+  Future<void> _openWidgetTheme() async {
+    final opened = await ProjectWidget().openThemeSettings();
+    if (!mounted || opened) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Adicione um widget à tela inicial para escolher o tema.')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Configurações')),
@@ -160,6 +168,14 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
             ),
             const SizedBox(height: 22),
             if (Platform.isAndroid) ...[
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.palette_outlined),
+                  title: const Text('Tema do widget'),
+                  subtitle: const Text('Novelo, Etiqueta ou Patinhas'),
+                  onTap: _openWidgetTheme,
+                ),
+              ),
               Card(
                 child: ListTile(
                   leading: const Icon(Icons.widgets_outlined),

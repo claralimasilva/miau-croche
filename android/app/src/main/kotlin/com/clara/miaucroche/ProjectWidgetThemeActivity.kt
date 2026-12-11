@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Bundle
@@ -31,13 +32,33 @@ class ProjectWidgetThemeActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setResult(RESULT_CANCELED)
-        val extra = AppWidgetManager.EXTRA_APPWIDGET_ID
-        val id = intent.getIntExtra(extra, AppWidgetManager.INVALID_APPWIDGET_ID)
-        val provider = ComponentName(this, ProjectWidgetProvider::class.java)
-        if (id !in AppWidgetManager.getInstance(this).getAppWidgetIds(provider)) {
-            finish()
-            return
+        val requestedId = intent.getIntExtra(
+            AppWidgetManager.EXTRA_APPWIDGET_ID,
+            AppWidgetManager.INVALID_APPWIDGET_ID,
+        )
+        val ids = widgetIds(this)
+        when {
+            requestedId in ids -> showThemes(requestedId)
+            requestedId != AppWidgetManager.INVALID_APPWIDGET_ID || ids.isEmpty() -> finish()
+            ids.size == 1 -> showThemes(ids[0])
+            else -> chooseWidget(ids)
         }
+    }
+
+    private fun chooseWidget(ids: IntArray) {
+        val labels = ids.mapIndexed { index, id ->
+            val theme = ProjectWidgetProvider.theme(this, id)
+            getString(R.string.project_widget_number_and_theme, index + 1, getString(theme.label))
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.project_widget_select_instance)
+            .setItems(labels) { _, index -> showThemes(ids[index]) }
+            .setNegativeButton(android.R.string.cancel) { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+            .show()
+    }
+
+    private fun showThemes(id: Int) {
         val themes = ProjectWidgetTheme.entries
         var selected = ProjectWidgetProvider.theme(this, id).ordinal
         AlertDialog.Builder(this)
@@ -47,10 +68,17 @@ class ProjectWidgetThemeActivity : Activity() {
             }
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 ProjectWidgetProvider.setTheme(this, id, themes[selected])
-                setResult(RESULT_OK, Intent().putExtra(extra, id))
+                setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
             }
             .setNegativeButton(android.R.string.cancel, null)
             .setOnDismissListener { finish() }
             .show()
+    }
+
+    companion object {
+        internal fun widgetIds(context: Context): IntArray =
+            AppWidgetManager.getInstance(context)
+                .getAppWidgetIds(ComponentName(context, ProjectWidgetProvider::class.java))
+                .sortedArray()
     }
 }
