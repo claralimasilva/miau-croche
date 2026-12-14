@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/backup_service.dart';
+import '../../data/automatic_cloud_backup.dart';
 import '../../data/cloud_merge.dart';
 import '../../data/miau_cloud.dart';
 import '../app_state.dart';
@@ -19,11 +20,20 @@ class _CloudPanelState extends State<CloudPanel> {
   final client = http.Client();
   late final cloud = MiauCloud(client);
   bool busy = false;
+  bool automatic = false;
+  Future<void> readOptions() async {
+    final prefs = await SharedPreferences.getInstance();
+    final user = cloud.userId;
+    if (mounted) setState(() {
+      automatic = user != null && prefs.getBool(cloudAutoKey(user)) == true;
+      status = prefs.getString(cloudStatusKey) ?? '';
+    });
+  }
   String status = '';
   @override
   void initState() {
     super.initState();
-    run(cloud.readSession);
+    run(() async { await cloud.readSession(); await readOptions(); });
   }
 
   @override
@@ -33,7 +43,8 @@ class _CloudPanelState extends State<CloudPanel> {
   }
 
   Future<void> run(Future<void> Function() action) async {
-    if (busy) return;
+    if (busy || cloudOperationBusy) return;
+    cloudOperationBusy = true;
     setState(() {
       busy = true;
       status = '';
@@ -50,6 +61,7 @@ class _CloudPanelState extends State<CloudPanel> {
         );
       }
     } finally {
+      cloudOperationBusy = false;
       if (mounted) setState(() => busy = false);
     }
   }
@@ -115,28 +127,10 @@ class _CloudPanelState extends State<CloudPanel> {
     } else {
       await cloud.signIn(email.trim(), password);
     }
+    if (cloud.userId != null) await readOptions();
   }
 
-  Map<String, dynamic> snapshot() {
-    final data = widget.state.createBackupSnapshot();
-    if (data.sessions.any((s) => s.endedAt == null)) {
-      throw const CloudFailure('Finalize o cronômetro antes de sincronizar.');
-    }
-    if (data.projects.any(
-          (p) => p.imagePaths.isNotEmpty || p.pdfPath != null,
-        ) ||
-        data.recipes.any((r) => r.imagePaths.isNotEmpty)) {
-      throw const CloudFailure(
-        'Anexos ainda não são compatíveis com a nuvem. Use o backup local.',
-      );
-    }
-    return Map<String, dynamic>.from(
-      CrochetBackup(
-        data: data,
-        createdAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
-      ).toJson(),
-    );
-  }
+  Map<String, dynamic> snapshot() => cloudSnapshot(widget.state);
 
   Future<void> sync() async {
     await widget.readWidgets();
@@ -237,7 +231,8 @@ class _CloudPanelState extends State<CloudPanel> {
     final prefs = await SharedPreferences.getInstance();
     final user = cloud.userId;
     if (user != null) {
-      await prefs.setBool('miau_croche.cloud.auto.$user', false);
+      await prefs.setBool(cloudAutoKey(user), false);
+      if (mounted) setState(() => automatic = false);
     }
     if (mounted) setState(() => status = 'Backup removido.');
   }
@@ -295,6 +290,18 @@ class _CloudPanelState extends State<CloudPanel> {
             onTap: () => run(() => login(true)),
           ),
         ] else ...[
+          SwitchListTile(
+            title: const Text('Backup automático'),
+            subtitle: const Text('Após alterações e ao abrir o app. Conflitos exigem confirmação.'),
+            value: automatic,
+            onChanged: busy ? null : (value) => run(() async {
+              final prefs = await SharedPreferences.getInstance();
+              final user = cloud.userId;
+              if (user == null) return;
+              await prefs.setBool(cloudAutoKey(user), value);
+              if (mounted) setState(() => automatic = value);
+            }),
+          ),
           ListTile(
             title: const Text('Sincronizar e restaurar'),
             enabled: !busy,
