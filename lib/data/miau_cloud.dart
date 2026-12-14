@@ -61,8 +61,9 @@ class MiauCloud {
       String? code;
       try {
         final data = jsonDecode(response.body);
-        if (data is Map)
+        if (data is Map) {
           code = (data['error_code'] ?? data['code'])?.toString();
+        }
       } on FormatException {
         // A proxy may return non-JSON errors.
       }
