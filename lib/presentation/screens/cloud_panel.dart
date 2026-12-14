@@ -43,11 +43,12 @@ class _CloudPanelState extends State<CloudPanel> {
     } on CloudFailure catch (e) {
       if (mounted) setState(() => status = e.message);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => status =
               'Não foi possível concluir. Confira a conexão e os dados.',
         );
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -108,8 +109,9 @@ class _CloudPanelState extends State<CloudPanel> {
     if (ok != true) return;
     if (create) {
       final signed = await cloud.signUp(email.trim(), password);
-      if (!signed && mounted)
+      if (!signed && mounted) {
         setState(() => status = 'Confirme seu e-mail antes de entrar.');
+      }
     } else {
       await cloud.signIn(email.trim(), password);
     }
@@ -149,8 +151,9 @@ class _CloudPanelState extends State<CloudPanel> {
       if (!await confirm(
         'Backup removido na nuvem',
         'Deseja criar uma nova cópia a partir dos dados deste aparelho?',
-      ))
+      )) {
         return;
+      }
     }
     var result = local;
     if (remote != null) {
@@ -201,8 +204,9 @@ class _CloudPanelState extends State<CloudPanel> {
     if (!await confirm(
       'Sincronizar dados?',
       'As alterações escolhidas serão aplicadas neste aparelho e na nuvem.',
-    ))
+    )) {
       return;
+    }
     await widget.readWidgets();
     if (!sameCloudValue(local, snapshot())) {
       throw const CloudFailure('Os dados mudaram. Tente novamente.');
@@ -225,8 +229,9 @@ class _CloudPanelState extends State<CloudPanel> {
     if (!await confirm(
       'Excluir backup do Miau Crochê?',
       'Os dados locais e dos outros aplicativos serão mantidos.',
-    ))
+    )) {
       return;
+    }
     final remote = await cloud.fetch();
     if (remote != null) await cloud.delete(remote.revision);
     final prefs = await SharedPreferences.getInstance();
