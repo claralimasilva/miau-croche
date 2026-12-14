@@ -41,6 +41,10 @@ class CrochetCloudMerge {
     final r = remote['data'] as Map;
     final b = base?['data'] as Map? ?? {};
     final result = <String, dynamic>{};
+    final deleted = <String>{
+      for (final source in [local, remote, base])
+        ...((source?['deleted'] as List?) ?? []).whereType<String>(),
+    };
     for (final group in ['projects', 'recipes', 'counters', 'sessions']) {
       Map<String, dynamic> rows(Map source) => {
         for (final row in (source[group] as List? ?? []))
@@ -49,6 +53,8 @@ class CrochetCloudMerge {
       final a = rows(l), z = rows(r), old = rows(b);
       final records = <Object?>[];
       for (final id in {...a.keys, ...z.keys, ...old.keys}) {
+        final path = '$group/$id';
+        if (deleted.contains(path)) continue;
         final localRow = a[id], remoteRow = z[id], baseRow = old[id];
         final Object? value;
         if ((group == 'projects' || group == 'recipes') &&
@@ -78,7 +84,11 @@ class CrochetCloudMerge {
             remoteChoices,
           );
         }
-        if (value != null) records.add(value);
+        if (value != null) {
+          records.add(value);
+        } else if (baseRow != null) {
+          deleted.add(path);
+        }
       }
       result[group] = records;
     }
@@ -88,6 +98,7 @@ class CrochetCloudMerge {
     return {
       ...local,
       'data': result,
+      'deleted': deleted.toList()..sort(),
       'preferences': _choose(
         'preferences',
         local['preferences'],
