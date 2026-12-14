@@ -19,9 +19,14 @@ Future<Map<String, dynamic>> cloudSnapshot(CrochetAppState state) async {
   if (data.sessions.any((s) => s.endedAt == null)) {
     throw const CloudFailure('Finalize o cronômetro antes de sincronizar.');
   }
-  return encodeCloudAttachments(Map<String, dynamic>.from(
-    CrochetBackup(data: data, createdAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true)).toJson(),
-  ));
+  return encodeCloudAttachments(
+    Map<String, dynamic>.from(
+      CrochetBackup(
+        data: data,
+        createdAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      ).toJson(),
+    ),
+  );
 }
 
 /// Automatic mode only uploads changes that can be merged without touching
@@ -74,7 +79,8 @@ Future<void> automaticCloudBackup(
       return;
     }
     await readWidgets();
-    if (!isAvailable() || !sameCloudValue(local, await cloudSnapshot(state))) return;
+    if (!isAvailable() || !sameCloudValue(local, await cloudSnapshot(state)))
+      return;
     validateCloudAttachments(merged);
     if (!sameCloudValue(remote.payload, merged)) {
       await cloud.upload(merged, expectedRevision: remote.revision);

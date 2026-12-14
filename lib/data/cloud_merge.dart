@@ -103,13 +103,18 @@ class CrochetCloudMerge {
     for (final group in ['projects', 'recipes']) {
       for (final value in result[group] as List) {
         final row = value as Map;
-        referenced.addAll((row['imagePaths'] as List? ?? []).whereType<String>());
+        referenced.addAll(
+          (row['imagePaths'] as List? ?? []).whereType<String>(),
+        );
         if (row['pdfPath'] is String) referenced.add(row['pdfPath'] as String);
       }
     }
     return {
       ...local,
-      'images': {for (final key in referenced) if (files.containsKey(key)) key: files[key]},
+      'images': {
+        for (final key in referenced)
+          if (files.containsKey(key)) key: files[key],
+      },
       'data': result,
       'deleted': deleted.toList()..sort(),
       'preferences': _choose(

@@ -220,7 +220,9 @@ class _CloudPanelState extends State<CloudPanel> {
     final backup = await restoreCloudAttachments(result);
     await widget.readWidgets();
     if (!sameCloudValue(local, await snapshot())) {
-      throw const CloudFailure('Os dados locais mudaram. Sincronize novamente.');
+      throw const CloudFailure(
+        'Os dados locais mudaram. Sincronize novamente.',
+      );
     }
     await widget.state.restoreBackup(backup.data, merge: false);
     await prefs.setString(key, jsonEncode(result));

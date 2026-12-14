@@ -12,7 +12,9 @@ final _name = RegExp(r'^[a-f0-9]{64}\.[a-z0-9]{1,8}$');
 
 bool _isUrl(String value) {
   final uri = Uri.tryParse(value);
-  return uri != null && (uri.scheme == 'http' || uri.scheme == 'https') && uri.host.isNotEmpty;
+  return uri != null &&
+      (uri.scheme == 'http' || uri.scheme == 'https') &&
+      uri.host.isNotEmpty;
 }
 
 Iterable<Map> _records(Map<String, dynamic> payload) sync* {
@@ -24,10 +26,14 @@ Iterable<Map> _records(Map<String, dynamic> payload) sync* {
   }
 }
 
-Future<void> _remap(Map<String, dynamic> payload, Future<String> Function(String) convert) async {
+Future<void> _remap(
+  Map<String, dynamic> payload,
+  Future<String> Function(String) convert,
+) async {
   for (final row in _records(payload)) {
     row['imagePaths'] = [
-      for (final path in (row['imagePaths'] as List? ?? []).cast<String>()) await convert(path),
+      for (final path in (row['imagePaths'] as List? ?? []).cast<String>())
+        await convert(path),
     ];
     if (row['pdfPath'] is String) {
       row['pdfPath'] = await convert(row['pdfPath'] as String);
@@ -35,7 +41,9 @@ Future<void> _remap(Map<String, dynamic> payload, Future<String> Function(String
   }
 }
 
-Future<Map<String, dynamic>> encodeCloudAttachments(Map<String, dynamic> payload) async {
+Future<Map<String, dynamic>> encodeCloudAttachments(
+  Map<String, dynamic> payload,
+) async {
   final files = <String, String>{};
   var total = 0;
   await _remap(payload, (path) async {
@@ -49,7 +57,9 @@ Future<Map<String, dynamic>> encodeCloudAttachments(Map<String, dynamic> payload
     }
     final bytes = await file.readAsBytes();
     final extension = p.extension(path).toLowerCase();
-    final safeExtension = RegExp(r'^\.[a-z0-9]{1,8}$').hasMatch(extension) ? extension : '.bin';
+    final safeExtension = RegExp(r'^\.[a-z0-9]{1,8}$').hasMatch(extension)
+        ? extension
+        : '.bin';
     final key = '$_prefix${sha256.convert(bytes)}$safeExtension';
     if (!files.containsKey(key)) {
       final encoded = base64Encode(bytes);
@@ -93,7 +103,9 @@ void validateCloudAttachments(Map<String, dynamic> payload) {
   }
 }
 
-Future<CrochetBackup> restoreCloudAttachments(Map<String, dynamic> payload) async {
+Future<CrochetBackup> restoreCloudAttachments(
+  Map<String, dynamic> payload,
+) async {
   validateCloudAttachments(payload);
   final copy = jsonDecode(jsonEncode(payload)) as Map<String, dynamic>;
   final files = copy['images'] as Map? ?? {};
