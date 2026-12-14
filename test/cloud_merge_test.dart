@@ -27,4 +27,21 @@ void main() {
     expect(merge.resolve()['data']['counters'], hasLength(2));
     expect(merge.conflicts, isEmpty);
   });
+  test('independent project fields survive concurrent edits', () {
+    Map<String, dynamic> project(String name, String note) {
+      final value = snapshot([]);
+      value['data']['projects'] = [
+        {'id': 'p', 'name': name, 'description': note},
+      ];
+      return value;
+    }
+    final merge = CrochetCloudMerge(
+      project('Novo nome', 'Antiga'), project('Original', 'Nova'),
+      base: project('Original', 'Antiga'),
+    );
+    final result = merge.resolve();
+    expect(merge.conflicts, isEmpty);
+    expect(result['data']['projects'].single['name'], 'Novo nome');
+    expect(result['data']['projects'].single['description'], 'Nova');
+  });
 }
