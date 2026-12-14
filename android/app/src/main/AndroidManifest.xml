@@ -7,7 +7,7 @@
     <application
         android:label="Miau Crochê"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/miau_launcher">
         <activity
             android:name=".MainActivity"
             android:exported="true"
