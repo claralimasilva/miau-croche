@@ -18,14 +18,17 @@ String cloudAttemptKey(String user) => 'miau_croche.cloud.attempt.$user';
 const cloudIntervals = [0, 7, 14, 30];
 
 int cloudInterval(SharedPreferences prefs, String user) {
-  final value = prefs.getInt(cloudIntervalKey(user)) ?? (prefs.getBool(cloudAutoKey(user)) == true ? 7 : 0);
+  final value =
+      prefs.getInt(cloudIntervalKey(user)) ??
+      (prefs.getBool(cloudAutoKey(user)) == true ? 7 : 0);
   return cloudIntervals.contains(value) ? value : 0;
 }
 
 bool cloudBackupDue(int days, int? last, DateTime now) {
   if (days <= 0) return false;
   if (last == null) return true;
-  return now.millisecondsSinceEpoch - last >= Duration(days: days).inMilliseconds;
+  return now.millisecondsSinceEpoch - last >=
+      Duration(days: days).inMilliseconds;
 }
 
 Future<void> recordCloudSuccess(SharedPreferences prefs, String user) async {
@@ -74,9 +77,17 @@ Future<void> automaticCloudBackup(
     if (user == null) return;
     prefs = await SharedPreferences.getInstance();
     final now = DateTime.now();
-    if (!cloudBackupDue(cloudInterval(prefs, user), prefs.getInt(cloudLastKey(user)), now)) return;
+    if (!cloudBackupDue(
+      cloudInterval(prefs, user),
+      prefs.getInt(cloudLastKey(user)),
+      now,
+    ))
+      return;
     final lastAttempt = prefs.getInt(cloudAttemptKey(user));
-    if (lastAttempt != null && now.millisecondsSinceEpoch - lastAttempt < const Duration(hours: 1).inMilliseconds) return;
+    if (lastAttempt != null &&
+        now.millisecondsSinceEpoch - lastAttempt <
+            const Duration(hours: 1).inMilliseconds)
+      return;
     final raw = prefs.getString(cloudBaseKey(user));
     if (raw == null) return;
     await prefs.setInt(cloudAttemptKey(user), now.millisecondsSinceEpoch);

@@ -49,10 +49,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (!_canAutoSync) return;
     void check() {
       if (!_canAutoSync || _state.activeSession != null) return;
-      unawaited(automaticCloudBackup(_state, _syncWidgetCounts, () => _canAutoSync));
+      unawaited(
+        automaticCloudBackup(_state, _syncWidgetCounts, () => _canAutoSync),
+      );
     }
+
     check();
-    _cloudDebounce = Timer.periodic(const Duration(minutes: 15), (_) => check());
+    _cloudDebounce = Timer.periodic(
+      const Duration(minutes: 15),
+      (_) => check(),
+    );
   }
 
   Future<void> _widgetSync = Future.value();

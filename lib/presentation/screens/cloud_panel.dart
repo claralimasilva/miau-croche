@@ -258,10 +258,12 @@ class _CloudPanelState extends State<CloudPanel> {
     await prefs.setString(key, jsonEncode(result));
     final user = cloud.userId;
     if (user != null) await recordCloudSuccess(prefs, user);
-    if (mounted) setState(() {
-      lastSync = user == null ? null : prefs.getInt(cloudLastKey(user));
-      status = 'Dados sincronizados.';
-    });
+    if (mounted) {
+      setState(() {
+        lastSync = user == null ? null : prefs.getInt(cloudLastKey(user));
+        status = 'Dados sincronizados.';
+      });
+    }
   }
 
   Future<void> removeBackup() async {
@@ -279,7 +281,11 @@ class _CloudPanelState extends State<CloudPanel> {
       await prefs.setInt(cloudIntervalKey(user), 0);
       await prefs.remove(cloudLastKey(user));
       await prefs.remove(cloudAttemptKey(user));
-      if (mounted) setState(() { interval = 0; lastSync = null; });
+      if (mounted)
+        setState(() {
+          interval = 0;
+          lastSync = null;
+        });
     }
     if (mounted) setState(() => status = 'Backup removido.');
   }
@@ -339,7 +345,9 @@ class _CloudPanelState extends State<CloudPanel> {
         ] else ...[
           ListTile(
             title: const Text('Frequência do backup'),
-            subtitle: Text(interval == 0 ? 'Somente manual' : 'A cada $interval dias'),
+            subtitle: Text(
+              interval == 0 ? 'Somente manual' : 'A cada $interval dias',
+            ),
             trailing: const Icon(Icons.chevron_right),
             enabled: !busy,
             onTap: () => run(() async {
@@ -351,7 +359,9 @@ class _CloudPanelState extends State<CloudPanel> {
                     for (final days in cloudIntervals)
                       SimpleDialogOption(
                         onPressed: () => Navigator.pop(ctx, days),
-                        child: Text(days == 0 ? 'Somente manual' : 'A cada $days dias'),
+                        child: Text(
+                          days == 0 ? 'Somente manual' : 'A cada $days dias',
+                        ),
                       ),
                   ],
                 ),
@@ -366,15 +376,21 @@ class _CloudPanelState extends State<CloudPanel> {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Text(interval == 0
-              ? 'Sincronize quando desejar.'
-              : 'O backup ocorre ao usar o app após o prazo, depois da primeira sincronização manual. Conflitos exigem confirmação.'),
+            child: Text(
+              interval == 0
+                  ? 'Sincronize quando desejar.'
+                  : 'O backup ocorre ao usar o app após o prazo, depois da primeira sincronização manual. Conflitos exigem confirmação.',
+            ),
           ),
           if (lastSync != null)
             ListTile(
               dense: true,
               title: const Text('Última sincronização neste aparelho'),
-              subtitle: Text(DateFormat('dd/MM/yyyy HH:mm').format(DateTime.fromMillisecondsSinceEpoch(lastSync!))),
+              subtitle: Text(
+                DateFormat(
+                  'dd/MM/yyyy HH:mm',
+                ).format(DateTime.fromMillisecondsSinceEpoch(lastSync!)),
+              ),
             ),
           ListTile(
             title: const Text('Sincronizar e restaurar'),
