@@ -117,4 +117,4 @@ A atualização interna pelo GitHub Releases e as notificações com som estão 
 
 ## Conta e backup (experimental)
 
-A Conta Miau é opcional e usa o projeto compartilhado `miau-apps`. Em Configurações > Conta e backup, entre e sincronize manualmente. Conflitos são resolvidos por registro, sem somar contadores. O backup local continua disponível. Por segurança, a sincronização experimental não aceita anexos nem sessões ativas. Temas e backup automático ainda não são sincronizados. Não use como única cópia dos dados.
+A Conta Miau é opcional e usa o projeto compartilhado `miau-apps`. Em Configurações > Conta e backup, entre e sincronize manualmente. Conflitos são resolvidos por registro, sem somar contadores. O backup local continua disponível. Por segurança, a sincronização experimental não aceita anexos nem sessões ativas. Ative Backup automático após a primeira sincronização manual. Alterações que exigem restauração ou resolução de conflitos permanecem manuais. Temas ainda não são sincronizados. Não use como única cópia dos dados.
