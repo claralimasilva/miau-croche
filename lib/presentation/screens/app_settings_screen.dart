@@ -9,7 +9,8 @@ import '../../services/app_updater.dart';
 import '../../services/project_widget.dart';
 
 class AppSettingsScreen extends StatefulWidget {
-  const AppSettingsScreen({super.key});
+  const AppSettingsScreen({super.key, this.cloudPanel});
+  final Widget? cloudPanel;
 
   @override
   State<AppSettingsScreen> createState() => _AppSettingsScreenState();
@@ -130,6 +131,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         body: ListView(
           padding: const EdgeInsets.all(20),
           children: [
+            if (widget.cloudPanel != null) widget.cloudPanel!,
             const Text('Atualizações', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
             const Text('O aplicativo consulta as Releases públicas do GitHub sem interromper seu uso.'),
