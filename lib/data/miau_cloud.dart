@@ -61,7 +61,8 @@ class MiauCloud {
       String? code;
       try {
         final data = jsonDecode(response.body);
-        if (data is Map) code = (data['error_code'] ?? data['code'])?.toString();
+        if (data is Map)
+          code = (data['error_code'] ?? data['code'])?.toString();
       } on FormatException {
         // A proxy may return non-JSON errors.
       }
@@ -72,9 +73,10 @@ class MiauCloud {
         'over_email_send_rate_limit' ||
         'over_request_rate_limit' => 'Aguarde antes de tentar novamente.',
         'weak_password' => 'Escolha uma senha mais forte.',
-        _ => response.statusCode == 429
-            ? 'Muitas tentativas. Aguarde e tente novamente.'
-            : 'Não foi possível autenticar. Tente novamente.',
+        _ =>
+          response.statusCode == 429
+              ? 'Muitas tentativas. Aguarde e tente novamente.'
+              : 'Não foi possível autenticar. Tente novamente.',
       });
     }
     return jsonDecode(response.body) as Map<String, dynamic>;

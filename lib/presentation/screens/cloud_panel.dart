@@ -154,7 +154,9 @@ class _CloudPanelState extends State<CloudPanel> {
           content: TextField(
             keyboardType: TextInputType.number,
             onChanged: (v) => token = v.trim(),
-            decoration: const InputDecoration(labelText: 'Código de seis dígitos'),
+            decoration: const InputDecoration(
+              labelText: 'Código de seis dígitos',
+            ),
           ),
           actions: [
             TextButton(
@@ -176,9 +178,9 @@ class _CloudPanelState extends State<CloudPanel> {
       if (choice == 'resend') {
         await cloud.resendConfirmation(email);
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Novo código enviado.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Novo código enviado.')));
         continue;
       }
       if (!RegExp(r'^\d{6}$').hasMatch(token)) {
@@ -450,7 +452,10 @@ class _CloudPanelState extends State<CloudPanel> {
       ),
       trailing: cloud.userId == null
           ? null
-          : Icon(Icons.check_circle_outline, color: Theme.of(context).colorScheme.primary),
+          : Icon(
+              Icons.check_circle_outline,
+              color: Theme.of(context).colorScheme.primary,
+            ),
       children: [
         if (busy) const LinearProgressIndicator(),
         if (cloud.userId == null) ...[
