@@ -46,12 +46,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       mounted && _foreground && !_settingsOpen && _state.isLoaded;
   void _scheduleCloudBackup() {
     _cloudDebounce?.cancel();
-    if (!_canAutoSync || _state.activeSession != null) return;
-    _cloudDebounce = Timer(const Duration(seconds: 5), () {
-      unawaited(
-        automaticCloudBackup(_state, _syncWidgetCounts, () => _canAutoSync),
-      );
-    });
+    if (!_canAutoSync) return;
+    void check() {
+      if (!_canAutoSync || _state.activeSession != null) return;
+      unawaited(automaticCloudBackup(_state, _syncWidgetCounts, () => _canAutoSync));
+    }
+    check();
+    _cloudDebounce = Timer.periodic(const Duration(minutes: 15), (_) => check());
   }
 
   Future<void> _widgetSync = Future.value();
@@ -455,7 +456,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       setState(() {});
       if (_state.isLoaded) {
         _updateProjectWidget();
-        _scheduleCloudBackup();
       }
     }
   }

@@ -12,6 +12,26 @@ import 'miau_cloud.dart';
 bool cloudOperationBusy = false;
 const cloudStatusKey = 'miau_croche.cloud.status';
 String cloudAutoKey(String user) => 'miau_croche.cloud.auto.$user';
+String cloudIntervalKey(String user) => 'miau_croche.cloud.interval.$user';
+String cloudLastKey(String user) => 'miau_croche.cloud.last.$user';
+String cloudAttemptKey(String user) => 'miau_croche.cloud.attempt.$user';
+const cloudIntervals = [0, 7, 14, 30];
+
+int cloudInterval(SharedPreferences prefs, String user) {
+  final value = prefs.getInt(cloudIntervalKey(user)) ?? (prefs.getBool(cloudAutoKey(user)) == true ? 7 : 0);
+  return cloudIntervals.contains(value) ? value : 0;
+}
+
+bool cloudBackupDue(int days, int? last, DateTime now) {
+  if (days <= 0) return false;
+  if (last == null) return true;
+  return now.millisecondsSinceEpoch - last >= Duration(days: days).inMilliseconds;
+}
+
+Future<void> recordCloudSuccess(SharedPreferences prefs, String user) async {
+  await prefs.setInt(cloudLastKey(user), DateTime.now().millisecondsSinceEpoch);
+}
+
 String cloudBaseKey(String user) => 'miau_croche.cloud.base.$user';
 
 Future<Map<String, dynamic>> cloudSnapshot(CrochetAppState state) async {
@@ -53,9 +73,13 @@ Future<void> automaticCloudBackup(
     final user = cloud.userId;
     if (user == null) return;
     prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(cloudAutoKey(user)) != true) return;
+    final now = DateTime.now();
+    if (!cloudBackupDue(cloudInterval(prefs, user), prefs.getInt(cloudLastKey(user)), now)) return;
+    final lastAttempt = prefs.getInt(cloudAttemptKey(user));
+    if (lastAttempt != null && now.millisecondsSinceEpoch - lastAttempt < const Duration(hours: 1).inMilliseconds) return;
     final raw = prefs.getString(cloudBaseKey(user));
     if (raw == null) return;
+    await prefs.setInt(cloudAttemptKey(user), now.millisecondsSinceEpoch);
     final base = withoutWidgetCheckpoints(
       jsonDecode(raw) as Map<String, dynamic>,
     );
@@ -96,6 +120,7 @@ Future<void> automaticCloudBackup(
     }
     if (isAvailable() && sameCloudValue(local, await cloudSnapshot(state))) {
       await prefs.setString(cloudBaseKey(user), jsonEncode(merged));
+      await recordCloudSuccess(prefs, user);
       await prefs.setString(cloudStatusKey, 'Backup automático atualizado.');
     }
   } catch (_) {

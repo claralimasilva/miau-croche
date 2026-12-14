@@ -23,13 +23,15 @@ class _CloudPanelState extends State<CloudPanel> {
   final client = http.Client();
   late final cloud = MiauCloud(client);
   bool busy = false;
-  bool automatic = false;
+  int interval = 0;
+  int? lastSync;
   Future<void> readOptions() async {
     final prefs = await SharedPreferences.getInstance();
     final user = cloud.userId;
     if (mounted) {
       setState(() {
-        automatic = user != null && prefs.getBool(cloudAutoKey(user)) == true;
+        interval = user == null ? 0 : cloudInterval(prefs, user);
+        lastSync = user == null ? null : prefs.getInt(cloudLastKey(user));
         status = prefs.getString(cloudStatusKey) ?? '';
       });
     }
@@ -253,7 +255,12 @@ class _CloudPanelState extends State<CloudPanel> {
     }
     await widget.state.restoreBackup(backup.data, merge: false);
     await prefs.setString(key, jsonEncode(result));
-    if (mounted) setState(() => status = 'Dados sincronizados.');
+    final user = cloud.userId;
+    if (user != null) await recordCloudSuccess(prefs, user);
+    if (mounted) setState(() {
+      lastSync = user == null ? null : prefs.getInt(cloudLastKey(user));
+      status = 'Dados sincronizados.';
+    });
   }
 
   Future<void> removeBackup() async {
@@ -268,8 +275,10 @@ class _CloudPanelState extends State<CloudPanel> {
     final prefs = await SharedPreferences.getInstance();
     final user = cloud.userId;
     if (user != null) {
-      await prefs.setBool(cloudAutoKey(user), false);
-      if (mounted) setState(() => automatic = false);
+      await prefs.setInt(cloudIntervalKey(user), 0);
+      await prefs.remove(cloudLastKey(user));
+      await prefs.remove(cloudAttemptKey(user));
+      if (mounted) setState(() { interval = 0; lastSync = null; });
     }
     if (mounted) setState(() => status = 'Backup removido.');
   }
@@ -327,22 +336,45 @@ class _CloudPanelState extends State<CloudPanel> {
             onTap: () => run(() => login(true)),
           ),
         ] else ...[
-          SwitchListTile(
-            title: const Text('Backup automático'),
-            subtitle: const Text(
-              'Após alterações e ao abrir o app. Conflitos exigem confirmação.',
-            ),
-            value: automatic,
-            onChanged: busy
-                ? null
-                : (value) => run(() async {
-                    final prefs = await SharedPreferences.getInstance();
-                    final user = cloud.userId;
-                    if (user == null) return;
-                    await prefs.setBool(cloudAutoKey(user), value);
-                    if (mounted) setState(() => automatic = value);
-                  }),
+          ListTile(
+            title: const Text('Frequência do backup'),
+            subtitle: Text(interval == 0 ? 'Somente manual' : 'A cada $interval dias'),
+            trailing: const Icon(Icons.chevron_right),
+            enabled: !busy,
+            onTap: () => run(() async {
+              final chosen = await showDialog<int>(
+                context: context,
+                builder: (ctx) => SimpleDialog(
+                  title: const Text('Frequência do backup'),
+                  children: [
+                    for (final days in cloudIntervals)
+                      SimpleDialogOption(
+                        onPressed: () => Navigator.pop(ctx, days),
+                        child: Text(days == 0 ? 'Somente manual' : 'A cada $days dias'),
+                      ),
+                  ],
+                ),
+              );
+              final user = cloud.userId;
+              if (chosen == null || user == null) return;
+              final prefs = await SharedPreferences.getInstance();
+              await prefs.setInt(cloudIntervalKey(user), chosen);
+              await prefs.remove(cloudAttemptKey(user));
+              if (mounted) setState(() => interval = chosen);
+            }),
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Text(interval == 0
+              ? 'Sincronize quando desejar.'
+              : 'O backup ocorre ao usar o app após o prazo, depois da primeira sincronização manual. Conflitos exigem confirmação.'),
+          ),
+          if (lastSync != null)
+            ListTile(
+              dense: true,
+              title: const Text('Última sincronização neste aparelho'),
+              subtitle: Text(MaterialLocalizations.of(context).formatShortDate(DateTime.fromMillisecondsSinceEpoch(lastSync!))),
+            ),
           ListTile(
             title: const Text('Sincronizar e restaurar'),
             enabled: !busy,

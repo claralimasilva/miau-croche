@@ -1,7 +1,7 @@
 # Em desenvolvimento — Conta Miau
 
 - Nova seção opcional Conta e backup para guardar e reconciliar dados sem somar contadores em conflito.
-- Backup manual e automático de registros e anexos pequenos (até 4 MB no JSON total), com verificação de integridade.
+- Backup manual (padrão) ou periódico a cada 7, 14 ou 30 dias, de registros e anexos pequenos (até 4 MB no JSON total), com verificação de integridade.
 - Cronômetros ativos adiam a sincronização; conflitos e restauração permanecem manuais.
 - Checkpoints dos widgets permanecem locais para evitar somar incrementos de outro dispositivo.
 
