@@ -51,7 +51,9 @@ void main() {
           ),
         ],
       ),
-      images: {'/local/photo.jpg': [1, 2, 3, 255]},
+      images: {
+        '/local/photo.jpg': [1, 2, 3, 255],
+      },
     );
 
     final restored = CrochetBackup.decode(source.encode());
@@ -72,7 +74,9 @@ void main() {
       throwsFormatException,
     );
     expect(
-      () => CrochetBackup.decode(jsonEncode({'format': crochetBackupFormat, 'version': 99})),
+      () => CrochetBackup.decode(
+        jsonEncode({'format': crochetBackupFormat, 'version': 99}),
+      ),
       throwsFormatException,
     );
     final corrupt = {
@@ -90,7 +94,10 @@ void main() {
       },
       'images': {'photo.jpg': 'not-base64%%%'},
     };
-    expect(() => CrochetBackup.decode(jsonEncode(corrupt)), throwsFormatException);
+    expect(
+      () => CrochetBackup.decode(jsonEncode(corrupt)),
+      throwsFormatException,
+    );
   });
 
   test('rejects incomplete or invalid data before restoration', () {
@@ -107,7 +114,10 @@ void main() {
         'sessions': [],
       },
     };
-    expect(() => CrochetBackup.decode(jsonEncode(invalid)), throwsFormatException);
+    expect(
+      () => CrochetBackup.decode(jsonEncode(invalid)),
+      throwsFormatException,
+    );
   });
 
   test('repository restores all collections and scalar counters', () async {

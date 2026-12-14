@@ -11,11 +11,11 @@ class MiauCrocheApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Miau Crochê',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light,
-        darkTheme: AppTheme.dark,
-        themeMode: ThemeMode.system,
-        home: MainShell(repository: LocalCrochetRepository()),
-      );
+    title: 'Miau Crochê',
+    debugShowCheckedModeBanner: false,
+    theme: AppTheme.light,
+    darkTheme: AppTheme.dark,
+    themeMode: ThemeMode.system,
+    home: MainShell(repository: LocalCrochetRepository()),
+  );
 }

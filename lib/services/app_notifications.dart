@@ -13,7 +13,10 @@ class AppNotifications {
     }
   }
 
-  static Future<void> syncSessionLimit(String? sessionId, DateTime? alertTime) async {
+  static Future<void> syncSessionLimit(
+    String? sessionId,
+    DateTime? alertTime,
+  ) async {
     if (!Platform.isAndroid) return;
     try {
       await _channel.invokeMethod<void>('syncSessionLimit', {
@@ -29,7 +32,8 @@ class AppNotifications {
 
   static Future<bool> canSchedulePreciseAlerts() async {
     try {
-      return await _channel.invokeMethod<bool>('canSchedulePreciseAlerts') ?? true;
+      return await _channel.invokeMethod<bool>('canSchedulePreciseAlerts') ??
+          true;
     } on MissingPluginException {
       return true;
     }
@@ -40,7 +44,9 @@ class AppNotifications {
 
   static Future<bool> requestPermission() async {
     try {
-      return await _channel.invokeMethod<bool>('requestNotificationPermission') ??
+      return await _channel.invokeMethod<bool>(
+            'requestNotificationPermission',
+          ) ??
           false;
     } on MissingPluginException {
       return false;

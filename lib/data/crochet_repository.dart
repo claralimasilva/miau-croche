@@ -37,7 +37,7 @@ abstract interface class CrochetRepository {
 
 class LocalCrochetRepository implements CrochetRepository {
   LocalCrochetRepository({SharedPreferences? preferences})
-      : _preferences = preferences;
+    : _preferences = preferences;
 
   static const _projectsKey = 'miau_croche.projects.v1';
   static const _recipesKey = 'miau_croche.recipes.v1';
@@ -56,7 +56,8 @@ class LocalCrochetRepository implements CrochetRepository {
     final prefs = await _prefs;
     final projects = _readProjects(prefs);
     final recipes = _readRecipes(prefs);
-    final stitches = prefs.getInt(_stitchesKey) ?? prefs.getInt('stitches') ?? 0;
+    final stitches =
+        prefs.getInt(_stitchesKey) ?? prefs.getInt('stitches') ?? 0;
     final rows = prefs.getInt(_rowsKey) ?? prefs.getInt('rows') ?? 0;
     final seconds = prefs.getInt(_secondsKey) ?? prefs.getInt('seconds') ?? 0;
     final counters = _readCounters(prefs, stitches, rows);
@@ -115,11 +116,13 @@ class LocalCrochetRepository implements CrochetRepository {
     return (prefs.getStringList('projects') ?? [])
         .asMap()
         .entries
-        .map((e) => CrochetProject(
-              id: 'legacy-project-${e.key}',
-              name: e.value,
-              createdAt: DateTime.fromMillisecondsSinceEpoch(0),
-            ))
+        .map(
+          (e) => CrochetProject(
+            id: 'legacy-project-${e.key}',
+            name: e.value,
+            createdAt: DateTime.fromMillisecondsSinceEpoch(0),
+          ),
+        )
         .toList();
   }
 
@@ -166,7 +169,11 @@ class LocalCrochetRepository implements CrochetRepository {
     );
   }
 
-  List<CrochetCounter> _readCounters(SharedPreferences prefs, int stitches, int rows) {
+  List<CrochetCounter> _readCounters(
+    SharedPreferences prefs,
+    int stitches,
+    int rows,
+  ) {
     final raw = prefs.getString(_countersKey);
     if (raw != null) {
       try {
@@ -180,13 +187,23 @@ class LocalCrochetRepository implements CrochetRepository {
       }
     }
     if (stitches == 0 && rows == 0) return [];
-    return [CrochetCounter(id: 'legacy-general-counter', name: 'Contador geral', stitches: stitches, rows: rows)];
+    return [
+      CrochetCounter(
+        id: 'legacy-general-counter',
+        name: 'Contador geral',
+        stitches: stitches,
+        rows: rows,
+      ),
+    ];
   }
 
   @override
   Future<void> saveCrochetCounters(List<CrochetCounter> counters) async {
     final prefs = await _prefs;
-    await prefs.setString(_countersKey, jsonEncode(counters.map((e) => e.toJson()).toList()));
+    await prefs.setString(
+      _countersKey,
+      jsonEncode(counters.map((e) => e.toJson()).toList()),
+    );
   }
 
   @override

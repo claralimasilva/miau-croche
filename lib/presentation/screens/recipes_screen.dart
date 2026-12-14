@@ -30,21 +30,27 @@ class _RecipesScreenState extends State<RecipesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final filtered = widget.recipes.where((recipe) {
-      final matchesText = recipe.title.toLowerCase().contains(query.toLowerCase()) ||
-          recipe.description.toLowerCase().contains(query.toLowerCase()) ||
-          recipe.materials.any((item) => item.toLowerCase().contains(query.toLowerCase()));
-      return matchesText && (!favoritesOnly || recipe.isFavorite);
-    }).toList()
-      ..sort((a, b) {
-        if (a.isFavorite != b.isFavorite) return a.isFavorite ? -1 : 1;
-        return a.title.toLowerCase().compareTo(b.title.toLowerCase());
-      });
+    final filtered =
+        widget.recipes.where((recipe) {
+          final matchesText =
+              recipe.title.toLowerCase().contains(query.toLowerCase()) ||
+              recipe.description.toLowerCase().contains(query.toLowerCase()) ||
+              recipe.materials.any(
+                (item) => item.toLowerCase().contains(query.toLowerCase()),
+              );
+          return matchesText && (!favoritesOnly || recipe.isFavorite);
+        }).toList()..sort((a, b) {
+          if (a.isFavorite != b.isFavorite) return a.isFavorite ? -1 : 1;
+          return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+        });
 
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Text('Biblioteca de receitas', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800)),
+        const Text(
+          'Biblioteca de receitas',
+          style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800),
+        ),
         const SizedBox(height: 5),
         const Text('Guarde materiais, medidas e instruções das suas peças.'),
         const SizedBox(height: 16),
@@ -55,7 +61,10 @@ class _RecipesScreenState extends State<RecipesScreen> {
         ),
         const SizedBox(height: 12),
         TextField(
-          decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Pesquisar receitas e materiais'),
+          decoration: const InputDecoration(
+            prefixIcon: Icon(Icons.search),
+            hintText: 'Pesquisar receitas e materiais',
+          ),
           onChanged: (value) => setState(() => query = value),
         ),
         SwitchListTile(
@@ -65,31 +74,71 @@ class _RecipesScreenState extends State<RecipesScreen> {
           onChanged: (value) => setState(() => favoritesOnly = value),
         ),
         if (filtered.isEmpty)
-          Card(child: Padding(
-            padding: const EdgeInsets.all(28),
-            child: Column(children: [
-              Icon(Icons.menu_book_outlined, color: Theme.of(context).colorScheme.primary, size: 42),
-              const SizedBox(height: 10),
-              const Text('Nenhuma receita encontrada', style: TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 5),
-              const Text('Adicione uma receita ou ajuste a pesquisa.', textAlign: TextAlign.center),
-            ]),
-          ))
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(28),
+              child: Column(
+                children: [
+                  Icon(
+                    Icons.menu_book_outlined,
+                    color: Theme.of(context).colorScheme.primary,
+                    size: 42,
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Nenhuma receita encontrada',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 5),
+                  const Text(
+                    'Adicione uma receita ou ajuste a pesquisa.',
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          )
         else
-          ...filtered.map((recipe) => Card(
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  leading: CircleAvatar(backgroundColor: Theme.of(context).colorScheme.primaryContainer, child: Icon(Icons.menu_book_outlined, color: Theme.of(context).colorScheme.onPrimaryContainer)),
-                  title: Text(recipe.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text([
+          ...filtered.map(
+            (recipe) => Card(
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                leading: CircleAvatar(
+                  backgroundColor: Theme.of(
+                    context,
+                  ).colorScheme.primaryContainer,
+                  child: Icon(
+                    Icons.menu_book_outlined,
+                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+                  ),
+                ),
+                title: Text(
+                  recipe.title,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  [
                     if (recipe.yarn.isNotEmpty) recipe.yarn,
                     if (recipe.hook.isNotEmpty) 'Agulha ${recipe.hook}',
                     '${recipe.instructions.length} etapas',
-                  ].join(' • ')),
-                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  ].join(' • '),
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     IconButton(
-                      tooltip: recipe.isFavorite ? 'Remover dos favoritos' : 'Favoritar',
-                      icon: Icon(recipe.isFavorite ? Icons.favorite : Icons.favorite_border, color: Theme.of(context).colorScheme.primary),
+                      tooltip: recipe.isFavorite
+                          ? 'Remover dos favoritos'
+                          : 'Favoritar',
+                      icon: Icon(
+                        recipe.isFavorite
+                            ? Icons.favorite
+                            : Icons.favorite_border,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                       onPressed: () => widget.onFavorite(recipe),
                     ),
                     PopupMenuButton<String>(
@@ -102,10 +151,12 @@ class _RecipesScreenState extends State<RecipesScreen> {
                         PopupMenuItem(value: 'delete', child: Text('Excluir')),
                       ],
                     ),
-                  ]),
-                  onTap: () => widget.onEdit(recipe),
+                  ],
                 ),
-              )),
+                onTap: () => widget.onEdit(recipe),
+              ),
+            ),
+          ),
       ],
     );
   }

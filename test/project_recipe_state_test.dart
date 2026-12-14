@@ -42,14 +42,16 @@ void main() {
     expect(state.projects.single.recipeId, recipe.id);
     expect(state.projects.single.status, 'Em andamento');
 
-    await state.saveProject(CrochetProject(
-      id: project.id,
-      name: 'Bolsa atualizada',
-      createdAt: project.createdAt,
-      recipeId: recipe.id,
-      status: 'Concluído',
-      completedAt: now,
-    ));
+    await state.saveProject(
+      CrochetProject(
+        id: project.id,
+        name: 'Bolsa atualizada',
+        createdAt: project.createdAt,
+        recipeId: recipe.id,
+        status: 'Concluído',
+        completedAt: now,
+      ),
+    );
     expect(state.projects.single.name, 'Bolsa atualizada');
     expect(state.projects.single.status, 'Concluído');
 
@@ -70,11 +72,9 @@ void main() {
     final state = CrochetAppState(LocalCrochetRepository());
     await state.load();
     await expectLater(
-      state.saveProject(CrochetProject(
-        id: 'p',
-        name: ' ',
-        createdAt: DateTime.utc(2026),
-      )),
+      state.saveProject(
+        CrochetProject(id: 'p', name: ' ', createdAt: DateTime.utc(2026)),
+      ),
       throwsArgumentError,
     );
     await expectLater(

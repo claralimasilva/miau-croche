@@ -1,35 +1,73 @@
 name: Flutter quality checks
-
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
-
+concurrency:
+  group: quality-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
-  quality:
+  format:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref != 'main'
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          cache: true
+      - run: flutter pub get
+      - run: dart fix --apply --code=curly_braces_in_flow_control_structures
+      - run: dart format lib test
+      - name: Commit formatting changes to PR branch
+        env:
+          GH_TOKEN: ${{ secrets.MIAU_FORMAT_TOKEN || secrets.MIAU_AUTO_FORMAT }}
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- lib test; then
+            exit 0
+          fi
+          git diff -- lib test > "$RUNNER_TEMP/dart-format.patch"
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo '::error::Configure the MIAU_FORMAT_TOKEN or MIAU_AUTO_FORMAT repository secret to enable automatic formatting.'
+            exit 1
+          fi
+          git config user.name 'Miau formatter'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- lib test
+          git commit -m 'style: format Dart source'
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$PR_BRANCH"
+          echo '::error::Formatting committed; validation will run on the updated commit.'
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dart-format-patch
+          path: ${{ runner.temp }}/dart-format.patch
+          if-no-files-found: ignore
+  quality:
+    needs: format
+    if: always() && (needs.format.result == 'success' || needs.format.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: '3.50.3'
           cache: true
       - run: flutter pub get
-      - name: Format, analyze and test
-        run: |
-          set +e
-          dart format .
-          format_status=$?
-          flutter analyze
-          analyze_status=$?
-          flutter test
-          test_status=$?
-          echo "Format: $format_status | Analyze: $analyze_status | Tests: $test_status"
-          if [ "$format_status" -ne 0 ] || [ "$analyze_status" -ne 0 ] || [ "$test_status" -ne 0 ]; then
-            exit 1
-          fi
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test --coverage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/lcov.info

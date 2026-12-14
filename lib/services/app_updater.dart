@@ -54,35 +54,50 @@ class AppUpdater {
       'https://api.github.com/repos/claralimasilva/miau-croche/releases/latest';
 
   Future<ReleaseUpdate?> checkForUpdate() async {
-    final response = await http.get(
-      Uri.parse(_releaseApi),
-      headers: const {'Accept': 'application/vnd.github+json'},
-    ).timeout(const Duration(seconds: 15));
+    final response = await http
+        .get(
+          Uri.parse(_releaseApi),
+          headers: const {'Accept': 'application/vnd.github+json'},
+        )
+        .timeout(const Duration(seconds: 15));
     if (response.statusCode == 404) return null;
     if (response.statusCode != 200) {
       throw HttpException('GitHub respondeu com HTTP ${response.statusCode}.');
     }
     final json = jsonDecode(response.body) as Map<String, dynamic>;
     if (json['draft'] == true || json['prerelease'] == true) return null;
-    final tag = (json['tag_name'] as String? ?? '').replaceFirst(RegExp(r'^v'), '');
+    final tag = (json['tag_name'] as String? ?? '').replaceFirst(
+      RegExp(r'^v'),
+      '',
+    );
     final info = await PackageInfo.fromPlatform();
     if (tag.isEmpty || compareVersions(tag, info.version) <= 0) return null;
 
     final assets = (json['assets'] as List<dynamic>? ?? [])
         .whereType<Map<String, dynamic>>()
         .toList();
-    final apk = assets.where((item) =>
-        (item['name'] as String? ?? '').toLowerCase().endsWith('.apk')).firstOrNull;
-    final checksum = assets.where((item) =>
-        (item['name'] as String? ?? '').toLowerCase().endsWith('.sha256')).firstOrNull;
+    final apk = assets
+        .where(
+          (item) =>
+              (item['name'] as String? ?? '').toLowerCase().endsWith('.apk'),
+        )
+        .firstOrNull;
+    final checksum = assets
+        .where(
+          (item) =>
+              (item['name'] as String? ?? '').toLowerCase().endsWith('.sha256'),
+        )
+        .firstOrNull;
     if (apk == null || checksum == null) return null;
     final apkUrl = Uri.tryParse(apk['browser_download_url'] as String? ?? '');
-    final checksumUrl =
-        Uri.tryParse(checksum['browser_download_url'] as String? ?? '');
+    final checksumUrl = Uri.tryParse(
+      checksum['browser_download_url'] as String? ?? '',
+    );
     if (apkUrl == null || checksumUrl == null) return null;
     return ReleaseUpdate(
       version: tag,
-      versionCode: int.tryParse((json['name'] as String? ?? '').split('+').last) ?? 0,
+      versionCode:
+          int.tryParse((json['name'] as String? ?? '').split('+').last) ?? 0,
       notes: (json['body'] as String? ?? '').trim(),
       apkUrl: apkUrl,
       checksumUrl: checksumUrl,
@@ -104,22 +119,34 @@ class AppUpdater {
   }) async {
     final info = await PackageInfo.fromPlatform();
     final directory = await getApplicationDocumentsDirectory();
-    final apkFile = File('${directory.path}/miau-croche-${release.version}.apk');
-    final checksumResponse = await http.get(release.checksumUrl)
+    final apkFile = File(
+      '${directory.path}/miau-croche-${release.version}.apk',
+    );
+    final checksumResponse = await http
+        .get(release.checksumUrl)
         .timeout(const Duration(seconds: 30));
     if (checksumResponse.statusCode != 200) {
-      throw const HttpException('Não foi possível obter o checksum da atualização.');
+      throw const HttpException(
+        'Não foi possível obter o checksum da atualização.',
+      );
     }
-    final expectedHash = checksumResponse.body.trim().split(RegExp(r'\s+')).first.toLowerCase();
+    final expectedHash = checksumResponse.body
+        .trim()
+        .split(RegExp(r'\s+'))
+        .first
+        .toLowerCase();
     if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(expectedHash)) {
       throw const FormatException('Arquivo de checksum inválido.');
     }
 
     final request = http.Request('GET', release.apkUrl);
-    final response = await http.Client().send(request)
+    final response = await http.Client()
+        .send(request)
         .timeout(const Duration(seconds: 60));
     if (response.statusCode != 200) {
-      throw HttpException('Falha ao baixar o APK (HTTP ${response.statusCode}).');
+      throw HttpException(
+        'Falha ao baixar o APK (HTTP ${response.statusCode}).',
+      );
     }
     final total = response.contentLength ?? 0;
     final bytes = <int>[];
@@ -130,13 +157,18 @@ class AppUpdater {
       if (total > 0) onProgress?.call(received / total);
     }
     if (sha256Hex(bytes) != expectedHash) {
-      throw const FormatException('O SHA-256 do APK não corresponde ao publicado.');
+      throw const FormatException(
+        'O SHA-256 do APK não corresponde ao publicado.',
+      );
     }
     await apkFile.writeAsBytes(bytes, flush: true);
 
     final verification = await _channel.invokeMapMethod<String, dynamic>(
       'verifyApk',
-      {'path': apkFile.path, 'expectedCertificate': miauSigningCertificateSha256},
+      {
+        'path': apkFile.path,
+        'expectedCertificate': miauSigningCertificateSha256,
+      },
     );
     if (verification == null || verification['valid'] != true) {
       await apkFile.delete();
@@ -148,7 +180,9 @@ class AppUpdater {
     final downloadedCode = verification['versionCode'] as int? ?? 0;
     if (downloadedCode <= installedCode) {
       await apkFile.delete();
-      throw const FormatException('A versão do APK não é superior à instalada.');
+      throw const FormatException(
+        'A versão do APK não é superior à instalada.',
+      );
     }
     final result = await OpenFilex.open(
       apkFile.path,

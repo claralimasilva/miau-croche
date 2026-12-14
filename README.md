@@ -114,3 +114,7 @@ Para publicação na Google Play, configure o Play App Signing e registre esta c
 ## Próximas etapas
 
 A atualização interna pelo GitHub Releases e as notificações com som estão especificadas na issue [#13](https://github.com/claralimasilva/miau-croche/issues/13), mas ainda não foram implementadas. O aplicativo atualmente mantém os dados localmente; backup/exportação permite transferi-los manualmente entre dispositivos.
+
+## Conta e backup (experimental)
+
+A Conta Miau é opcional e usa o projeto compartilhado `miau-apps`. Em Configurações > Conta e backup, entre e sincronize manualmente. Conflitos são resolvidos por registro, sem somar contadores. O backup local continua disponível. Fotos e PDFs locais são incluídos no backup privado até o limite de 4 MB do JSON total, com verificação SHA-256. Arquivos maiores devem ser preservados por exportação offline. A sincronização aguarda o encerramento de sessões ativas. Escolha somente manual (padrão) ou backup a cada 7, 14 ou 30 dias. O backup periódico exige uma primeira sincronização manual e ocorre quando o app estiver em uso após o prazo; não roda com o app fechado. Alterações que exigem restauração ou resolução de conflitos permanecem manuais. Temas de widget e permissões do Android são locais de cada dispositivo. Não use como única cópia dos dados.

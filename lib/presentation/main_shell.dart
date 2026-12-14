@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'screens/app_settings_screen.dart';
+import 'screens/cloud_panel.dart';
 import '../services/app_notifications.dart';
 import '../services/app_updater.dart';
 import '../services/project_widget.dart';
@@ -18,6 +19,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../data/crochet_repository.dart';
 import '../data/backup_service.dart';
+import '../data/automatic_cloud_backup.dart';
 import '../domain/models.dart';
 import 'app_state.dart';
 import 'screens/counter_screen.dart';
@@ -37,13 +39,37 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   late final CrochetAppState _state;
   int _tab = 0;
+  Timer? _cloudDebounce;
+  bool _settingsOpen = false;
+  bool _foreground = true;
+  bool get _canAutoSync =>
+      mounted && _foreground && !_settingsOpen && _state.isLoaded;
+  void _scheduleCloudBackup() {
+    _cloudDebounce?.cancel();
+    if (!_canAutoSync) return;
+    void check() {
+      if (!_canAutoSync || _state.activeSession != null) return;
+      unawaited(
+        automaticCloudBackup(_state, _syncWidgetCounts, () => _canAutoSync),
+      );
+    }
+
+    check();
+    _cloudDebounce = Timer.periodic(
+      const Duration(minutes: 15),
+      (_) => check(),
+    );
+  }
+
   Future<void> _widgetSync = Future.value();
   String? _selectedCounterId;
   final _projectWidget = ProjectWidget();
   ({String? projectId, String? counterId})? _pendingWidgetLaunch;
 
   CrochetCounter? get _selectedCounter =>
-      _state.counters.where((item) => item.id == _selectedCounterId).firstOrNull ??
+      _state.counters
+          .where((item) => item.id == _selectedCounterId)
+          .firstOrNull ??
       _state.counters.firstOrNull;
 
   @override
@@ -64,6 +90,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     await _state.load();
     await _syncWidgetCounts();
     if (!mounted) return;
+    _scheduleCloudBackup();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _consumeWidgetLaunch();
@@ -73,8 +100,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _state.isLoaded) {
-      unawaited(_syncWidgetCounts());
+    _foreground = state == AppLifecycleState.resumed;
+    if (_foreground && _state.isLoaded && !_settingsOpen) {
+      unawaited(_syncWidgetCounts().then((_) => _scheduleCloudBackup()));
+    } else {
+      _cloudDebounce?.cancel();
     }
   }
 
@@ -91,11 +121,18 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         if (entry.key is String && values is List && values.length == 2) {
           final id = entry.key as String;
           if (!_state.counters.any((counter) => counter.id == id)) {
-            final project = _state.projects.where((item) => _widgetCounterId(item) == id).firstOrNull;
+            final project = _state.projects
+                .where((item) => _widgetCounterId(item) == id)
+                .firstOrNull;
             if (project != null) await _ensureProjectCounter(project);
             if (!mounted) return;
           }
-          await _state.applyWidgetCounts(id, source, values[0] as int, values[1] as int);
+          await _state.applyWidgetCounts(
+            id,
+            source,
+            values[0] as int,
+            values[1] as int,
+          );
         }
       }
     });
@@ -109,10 +146,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   void _consumeWidgetLaunch() {
     final launch = _pendingWidgetLaunch;
-    if (!mounted || launch == null) return;
+    if (!mounted || launch == null || _settingsOpen) return;
     _pendingWidgetLaunch = null;
     final project = _findProject(launch.projectId);
-    final counter = _state.counters.where((item) => item.id == launch.counterId).firstOrNull;
+    final counter = _state.counters
+        .where((item) => item.id == launch.counterId)
+        .firstOrNull;
 
     Navigator.of(context).popUntil((route) => route.isFirst);
     if (counter == null && project != null) {
@@ -137,41 +176,55 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (!Platform.isAndroid) return;
     final secondsByProject = <String?, int>{};
     for (final session in _state.sessions) {
-      secondsByProject.update(session.projectId,
+      secondsByProject.update(
+        session.projectId,
         (seconds) => seconds + session.durationSeconds,
-        ifAbsent: () => session.durationSeconds);
+        ifAbsent: () => session.durationSeconds,
+      );
     }
     final running = _state.activeSession;
     WidgetProject entry(CrochetCounter counter, CrochetProject? project) => (
       projectId: project?.id,
       counterId: counter.id,
       name: project == null || counter.name == project.name
-          ? counter.name : '${project.name} · ${counter.name}',
+          ? counter.name
+          : '${project.name} · ${counter.name}',
       stitches: counter.stitches,
       rows: counter.rows,
-      seconds: (secondsByProject[project?.id] ?? 0) +
+      seconds:
+          (secondsByProject[project?.id] ?? 0) +
           (project == null ? _state.elapsedSeconds : 0),
       runningSince: counter.projectId == running?.projectId
-          ? running?.resumedAt?.millisecondsSinceEpoch : null,
+          ? running?.resumedAt?.millisecondsSinceEpoch
+          : null,
       widgetSource: counter.widgetSource,
       widgetStitches: counter.widgetStitches,
       widgetRows: counter.widgetRows,
     );
-    final projectsById = {for (final project in _state.projects) project.id: project};
+    final projectsById = {
+      for (final project in _state.projects) project.id: project,
+    };
     final counters = _state.counters;
     final linkedProjects = {for (final counter in counters) counter.projectId};
-    unawaited(_projectWidget.update([
-      for (final counter in counters)
-        if (counter.projectId == null) entry(counter, null),
-      for (final counter in counters)
-        if (projectsById.containsKey(counter.projectId))
-          entry(counter, projectsById[counter.projectId]),
-      for (final project in _state.projects)
-        if (!linkedProjects.contains(project.id))
-          entry(CrochetCounter(
-            id: _widgetCounterId(project), name: project.name, projectId: project.id,
-          ), project),
-    ], selectCounterId: selectCounterId));
+    unawaited(
+      _projectWidget.update([
+        for (final counter in counters)
+          if (counter.projectId == null) entry(counter, null),
+        for (final counter in counters)
+          if (projectsById.containsKey(counter.projectId))
+            entry(counter, projectsById[counter.projectId]),
+        for (final project in _state.projects)
+          if (!linkedProjects.contains(project.id))
+            entry(
+              CrochetCounter(
+                id: _widgetCounterId(project),
+                name: project.name,
+                projectId: project.id,
+              ),
+              project,
+            ),
+      ], selectCounterId: selectCounterId),
+    );
   }
 
   void _selectCounter(String id) {
@@ -183,7 +236,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final existing = _counterForProject(project.id);
     if (existing != null) return existing;
     final counter = CrochetCounter(
-      id: _widgetCounterId(project), name: project.name, projectId: project.id,
+      id: _widgetCounterId(project),
+      name: project.name,
+      projectId: project.id,
     );
     await _state.addCounter(counter);
     return counter;
@@ -214,8 +269,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   Future<void> _openReference(String reference) async {
     final url = Uri.tryParse(reference);
     final isWeb = url?.scheme == 'http' || url?.scheme == 'https';
-    final opened = isWeb ? await _projectWidget.openVideo(reference)
-        : (await OpenFilex.open(reference, type: 'application/pdf')).type == ResultType.done;
+    final opened = isWeb
+        ? await _projectWidget.openVideo(reference)
+        : (await OpenFilex.open(reference, type: 'application/pdf')).type ==
+              ResultType.done;
     if (!mounted || opened) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Não foi possível abrir a referência.')),
@@ -243,17 +300,29 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 color: Theme.of(dialogContext).colorScheme.primaryContainer,
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(Icons.system_update_alt_rounded, color: Theme.of(dialogContext).colorScheme.onPrimaryContainer),
+              child: Icon(
+                Icons.system_update_alt_rounded,
+                color: Theme.of(dialogContext).colorScheme.onPrimaryContainer,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Uma novidade chegou!',
-                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-                  Text('Miau Crochê · versão ${update.version}',
-                      style: TextStyle(color: Theme.of(dialogContext).colorScheme.onSurfaceVariant, fontSize: 12)),
+                  const Text(
+                    'Uma novidade chegou!',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+                  ),
+                  Text(
+                    'Miau Crochê · versão ${update.version}',
+                    style: TextStyle(
+                      color: Theme.of(
+                        dialogContext,
+                      ).colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -268,19 +337,28 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 width: double.infinity,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: Theme.of(dialogContext).colorScheme.primaryContainer.withValues(alpha: 0.35),
+                  color: Theme.of(
+                    dialogContext,
+                  ).colorScheme.primaryContainer.withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(children: [
-                      Icon(Icons.auto_awesome_rounded, color: Theme.of(dialogContext).colorScheme.primary, size: 18),
-                      const SizedBox(width: 7),
-                      const Text('O que mudou', style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                      )),
-                    ]),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.auto_awesome_rounded,
+                          color: Theme.of(dialogContext).colorScheme.primary,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 7),
+                        const Text(
+                          'O que mudou',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 10),
                     ..._releaseNoteWidgets(dialogContext, update.notes),
                   ],
@@ -289,7 +367,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               const SizedBox(height: 12),
               Text(
                 'A atualização será baixada no aplicativo. O Android pedirá sua confirmação para instalar.',
-                style: TextStyle(color: Theme.of(dialogContext).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.35),
+                style: TextStyle(
+                  color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+                  fontSize: 12,
+                  height: 1.35,
+                ),
               ),
             ],
           ),
@@ -337,9 +419,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       if (isHeading) {
         return Padding(
           padding: const EdgeInsets.only(top: 8, bottom: 5),
-          child: Text(clean, style: const TextStyle(
-            fontWeight: FontWeight.w800, fontSize: 13,
-          )),
+          child: Text(
+            clean,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+          ),
         );
       }
       if (isBullet) {
@@ -350,10 +433,19 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             children: [
               Padding(
                 padding: const EdgeInsets.only(top: 3),
-                child: Icon(Icons.check_circle_rounded, size: 15, color: Theme.of(dialogContext).colorScheme.primary),
+                child: Icon(
+                  Icons.check_circle_rounded,
+                  size: 15,
+                  color: Theme.of(dialogContext).colorScheme.primary,
+                ),
               ),
               const SizedBox(width: 8),
-              Expanded(child: Text(clean, style: const TextStyle(height: 1.35, fontSize: 13))),
+              Expanded(
+                child: Text(
+                  clean,
+                  style: const TextStyle(height: 1.35, fontSize: 13),
+                ),
+              ),
             ],
           ),
         );
@@ -368,13 +460,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   void _refresh() {
     if (mounted) {
       setState(() {});
-      if (_state.isLoaded) _updateProjectWidget();
+      if (_state.isLoaded) {
+        _updateProjectWidget();
+      }
     }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _cloudDebounce?.cancel();
     _projectWidget.dispose();
     _state
       ..removeListener(_refresh)
@@ -417,10 +512,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 color: Theme.of(context).colorScheme.primaryContainer,
                 borderRadius: BorderRadius.circular(13),
               ),
-              child: Icon(Icons.pets_rounded, color: Theme.of(context).colorScheme.onPrimaryContainer),
+              child: Icon(
+                Icons.pets_rounded,
+                color: Theme.of(context).colorScheme.onPrimaryContainer,
+              ),
             ),
             const SizedBox(width: 10),
-            Text(titles[_tab], style: const TextStyle(fontWeight: FontWeight.w800)),
+            Text(
+              titles[_tab],
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
           ],
         ),
       ),
@@ -452,13 +553,21 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   onResetTimer: _state.resetSession,
                   onSelectCounter: _selectCounter,
                   onAddCounter: _createCounter,
-                  onIncrementStitch: () => _state.adjustCounter(selectedCounterId, stitchesDelta: 1),
-                  onDecrementStitch: () => _state.adjustCounter(selectedCounterId, stitchesDelta: -1),
-                  onIncrementRow: () => _state.adjustCounter(selectedCounterId, rowsDelta: 1),
-                  onDecrementRow: () => _state.adjustCounter(selectedCounterId, rowsDelta: -1),
+                  onIncrementStitch: () =>
+                      _state.adjustCounter(selectedCounterId, stitchesDelta: 1),
+                  onDecrementStitch: () => _state.adjustCounter(
+                    selectedCounterId,
+                    stitchesDelta: -1,
+                  ),
+                  onIncrementRow: () =>
+                      _state.adjustCounter(selectedCounterId, rowsDelta: 1),
+                  onDecrementRow: () =>
+                      _state.adjustCounter(selectedCounterId, rowsDelta: -1),
                   onUndo: () => _state.undoCounter(selectedCounterId),
                   onToggleTimer: () => _state.toggleTimer(
-                    projectId: _state.counters.firstWhere((item) => item.id == selectedCounterId).projectId,
+                    projectId: _state.counters
+                        .firstWhere((item) => item.id == selectedCounterId)
+                        .projectId,
                   ),
                   onReset: () => _state.resetCounter(selectedCounterId),
                 ),
@@ -482,13 +591,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   activeSession: _state.activeSession,
                   totalSeconds: _state.totalTrackedSeconds,
                   formatDuration: _state.formatDuration,
-                  onStart: (projectId) => _state.startSession(projectId: projectId),
+                  onStart: (projectId) =>
+                      _state.startSession(projectId: projectId),
                   onPause: _state.pauseSession,
                   onResume: _state.resumeSession,
                   onFinish: _state.finishSession,
                   onDelete: (id) => _confirmDelete(
                     title: 'Excluir sessão?',
-                    message: 'O tempo dessa sessão será removido do histórico e dos totais.',
+                    message:
+                        'O tempo dessa sessão será removido do histórico e dos totais.',
                     onConfirm: () => _state.removeSession(id),
                   ),
                 ),
@@ -508,24 +619,75 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (value) => setState(() => _tab = value),
-        indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.pets_outlined), selectedIcon: Icon(Icons.pets_rounded), label: 'Início'),
-          NavigationDestination(icon: Icon(Icons.add_circle_outline_rounded), selectedIcon: Icon(Icons.add_circle_rounded), label: 'Contador'),
-          NavigationDestination(icon: Icon(Icons.work_outline_rounded), selectedIcon: Icon(Icons.work_rounded), label: 'Projetos'),
-          NavigationDestination(icon: Icon(Icons.history_toggle_off_rounded), selectedIcon: Icon(Icons.history_rounded), label: 'Histórico'),
-          NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book_rounded), label: 'Receitas'),
+          NavigationDestination(
+            icon: Icon(Icons.pets_outlined),
+            selectedIcon: Icon(Icons.pets_rounded),
+            label: 'Início',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.add_circle_outline_rounded),
+            selectedIcon: Icon(Icons.add_circle_rounded),
+            label: 'Contador',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.work_outline_rounded),
+            selectedIcon: Icon(Icons.work_rounded),
+            label: 'Projetos',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.history_toggle_off_rounded),
+            selectedIcon: Icon(Icons.history_rounded),
+            label: 'Histórico',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.menu_book_outlined),
+            selectedIcon: Icon(Icons.menu_book_rounded),
+            label: 'Receitas',
+          ),
         ],
       ),
     );
   }
 
-
   Future<void> _openSettings() async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => const AppSettingsScreen(),
-    ));
+    if (cloudOperationBusy) return;
+    _settingsOpen = true;
+    final routeBusy = ValueNotifier<bool>(false);
+    _cloudDebounce?.cancel();
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => CloudNavigationGuard(
+            busy: routeBusy,
+            child: AppSettingsScreen(
+              cloudPanel: CloudPanel(
+                state: _state,
+                readWidgets: _syncWidgetCounts,
+                onBusyChanged: (value) {
+                  if (_settingsOpen) routeBusy.value = value;
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+    } finally {
+      _settingsOpen = false;
+      // The route may still be animating out; its guard owns no pending I/O
+      // once navigation is allowed.
+      if (mounted) {
+        await _syncWidgetCounts();
+        if (mounted) {
+          _consumeWidgetLaunch();
+          _scheduleCloudBackup();
+        }
+      }
+    }
   }
 
   Future<void> _manageBackup() async {
@@ -539,9 +701,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Backup e transferência', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const Text(
+                'Backup e transferência',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
               const SizedBox(height: 8),
-              const Text('Exporte seus dados para guardar ou transferir para outro celular.'),
+              const Text(
+                'Exporte seus dados para guardar ou transferir para outro celular.',
+              ),
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: () {
@@ -572,7 +739,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       final data = _state.createBackupSnapshot();
       final imagePaths = <String>{
         for (final project in data.projects) ...project.imagePaths,
-        for (final project in data.projects) if (project.pdfPath != null) project.pdfPath!,
+        for (final project in data.projects)
+          if (project.pdfPath != null) project.pdfPath!,
         for (final recipe in data.recipes) ...recipe.imagePaths,
       };
       final images = <String, List<int>>{};
@@ -591,14 +759,19 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       final bytes = Uint8List.fromList(utf8.encode(backup.encode()));
       final saved = await FilePicker.saveFile(
         dialogTitle: 'Salvar backup do Miau Crochê',
-        fileName: 'miau-croche-backup-${DateTime.now().toIso8601String().substring(0, 10)}.json',
+        fileName:
+            'miau-croche-backup-${DateTime.now().toIso8601String().substring(0, 10)}.json',
         bytes: bytes,
       );
       if (!mounted || saved == null) {
         return;
       }
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Backup exportado com ${data.projects.length} projetos, ${data.recipes.length} receitas e ${images.length} imagens.')),
+        SnackBar(
+          content: Text(
+            'Backup exportado com ${data.projects.length} projetos, ${data.recipes.length} receitas e ${images.length} imagens.',
+          ),
+        ),
       );
     } catch (error) {
       if (mounted) {
@@ -642,13 +815,24 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               Text('• ${data.sessions.length} sessões no histórico'),
               Text('• ${backup.imageCount} imagens incluídas'),
               const SizedBox(height: 12),
-              const Text('Substituir apaga os dados atuais. Mesclar mantém os registros existentes e atualiza os que tiverem o mesmo identificador.'),
+              const Text(
+                'Substituir apaga os dados atuais. Mesclar mantém os registros existentes e atualiza os que tiverem o mesmo identificador.',
+              ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar')),
-            OutlinedButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Mesclar')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Substituir tudo')),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancelar'),
+            ),
+            OutlinedButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Mesclar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Substituir tudo'),
+            ),
           ],
         ),
       );
@@ -657,15 +841,21 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       }
 
       final appDirectory = await getApplicationDocumentsDirectory();
-      final imageDirectory = Directory(p.join(appDirectory.path, 'miau_croche', 'images'));
+      final imageDirectory = Directory(
+        p.join(appDirectory.path, 'miau_croche', 'images'),
+      );
       await imageDirectory.create(recursive: true);
       final restoredPaths = <String, String>{};
       for (final entry in backup.images.entries) {
-        final extension = p.extension(entry.key).isEmpty ? '.jpg' : p.extension(entry.key);
-        final destination = File(p.join(
-          imageDirectory.path,
-          'backup-${DateTime.now().microsecondsSinceEpoch}-${restoredPaths.length}$extension',
-        ));
+        final extension = p.extension(entry.key).isEmpty
+            ? '.jpg'
+            : p.extension(entry.key);
+        final destination = File(
+          p.join(
+            imageDirectory.path,
+            'backup-${DateTime.now().microsecondsSinceEpoch}-${restoredPaths.length}$extension',
+          ),
+        );
         await destination.writeAsBytes(entry.value, flush: true);
         restoredPaths[entry.key] = destination.path;
       }
@@ -674,39 +864,72 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         stitches: data.stitches,
         rows: data.rows,
         elapsedSeconds: data.elapsedSeconds,
-        projects: data.projects.map((item) => CrochetProject(
-          id: item.id, name: item.name, createdAt: item.createdAt,
-          description: item.description, recipeId: item.recipeId, status: item.status,
-          startedAt: item.startedAt, targetDate: item.targetDate, completedAt: item.completedAt,
-          imagePaths: item.imagePaths.map(remap).toList(),
-          pdfPath: item.pdfPath == null ? null : remap(item.pdfPath!),
-          videoUrl: item.videoUrl,
-        )).toList(),
-        recipes: data.recipes.map((item) => CrochetRecipe(
-          id: item.id, title: item.title, description: item.description,
-          materials: item.materials, yarn: item.yarn, yarnQuantity: item.yarnQuantity,
-          hook: item.hook, gauge: item.gauge, instructions: item.instructions,
-          imagePaths: item.imagePaths.map(remap).toList(), isFavorite: item.isFavorite,
-        )).toList(),
+        projects: data.projects
+            .map(
+              (item) => CrochetProject(
+                id: item.id,
+                name: item.name,
+                createdAt: item.createdAt,
+                description: item.description,
+                recipeId: item.recipeId,
+                status: item.status,
+                startedAt: item.startedAt,
+                targetDate: item.targetDate,
+                completedAt: item.completedAt,
+                imagePaths: item.imagePaths.map(remap).toList(),
+                pdfPath: item.pdfPath == null ? null : remap(item.pdfPath!),
+                videoUrl: item.videoUrl,
+              ),
+            )
+            .toList(),
+        recipes: data.recipes
+            .map(
+              (item) => CrochetRecipe(
+                id: item.id,
+                title: item.title,
+                description: item.description,
+                materials: item.materials,
+                yarn: item.yarn,
+                yarnQuantity: item.yarnQuantity,
+                hook: item.hook,
+                gauge: item.gauge,
+                instructions: item.instructions,
+                imagePaths: item.imagePaths.map(remap).toList(),
+                isFavorite: item.isFavorite,
+              ),
+            )
+            .toList(),
         counters: data.counters,
         sessions: data.sessions,
       );
       await _state.restoreBackup(restoredData, merge: mode);
       if (mounted) {
         messenger.showSnackBar(
-          SnackBar(content: Text(mode ? 'Backup mesclado com sucesso.' : 'Backup restaurado com sucesso.')),
+          SnackBar(
+            content: Text(
+              mode
+                  ? 'Backup mesclado com sucesso.'
+                  : 'Backup restaurado com sucesso.',
+            ),
+          ),
         );
       }
     } on FormatException catch (error) {
       if (mounted) {
         messenger.showSnackBar(
-          SnackBar(content: Text('Backup inválido ou incompatível: ${error.message}')),
+          SnackBar(
+            content: Text('Backup inválido ou incompatível: ${error.message}'),
+          ),
         );
       }
     } catch (error) {
       if (mounted) {
         messenger.showSnackBar(
-          SnackBar(content: Text('Falha ao importar backup. Os dados atuais foram preservados: $error')),
+          SnackBar(
+            content: Text(
+              'Falha ao importar backup. Os dados atuais foram preservados: $error',
+            ),
+          ),
         );
       }
     }
@@ -728,36 +951,73 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             child: Form(
               key: formKey,
               child: SingleChildScrollView(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  TextFormField(
-                    controller: name,
-                    autofocus: true,
-                    decoration: const InputDecoration(labelText: 'Nome da etapa ou peça *'),
-                    validator: (value) => value == null || value.trim().isEmpty ? 'Informe um nome.' : null,
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String?>(
-                    value: projectId,
-                    decoration: const InputDecoration(labelText: 'Projeto'),
-                    items: [
-                      const DropdownMenuItem<String?>(value: null, child: Text('Sem projeto')),
-                      ..._state.projects.map((project) => DropdownMenuItem<String?>(value: project.id, child: Text(project.name))),
-                    ],
-                    onChanged: (value) => setDialogState(() => projectId = value),
-                  ),
-                  const SizedBox(height: 10),
-                  TextFormField(controller: targetStitches, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Meta de pontos (opcional)')),
-                  const SizedBox(height: 10),
-                  TextFormField(controller: targetRows, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Meta de carreiras (opcional)')),
-                ]),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextFormField(
+                      controller: name,
+                      autofocus: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Nome da etapa ou peça *',
+                      ),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Informe um nome.'
+                          : null,
+                    ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String?>(
+                      value: projectId,
+                      decoration: const InputDecoration(labelText: 'Projeto'),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('Sem projeto'),
+                        ),
+                        ..._state.projects.map(
+                          (project) => DropdownMenuItem<String?>(
+                            value: project.id,
+                            child: Text(project.name),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) =>
+                          setDialogState(() => projectId = value),
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: targetStitches,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Meta de pontos (opcional)',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: targetRows,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Meta de carreiras (opcional)',
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
-            FilledButton(onPressed: () { if (formKey.currentState!.validate()) {
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (formKey.currentState!.validate()) {
                   Navigator.pop(dialogContext, true);
-                } }, child: const Text('Criar contador')),
+                }
+              },
+              child: const Text('Criar contador'),
+            ),
           ],
         ),
       ),
@@ -789,8 +1049,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         title: Text(title),
         content: Text(message),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Excluir')),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Excluir'),
+          ),
         ],
       ),
     );
@@ -798,7 +1064,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       await onConfirm();
     }
   }
-
 
   Future<void> _pickPhoto(
     TextEditingController controller,
@@ -841,8 +1106,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   Future<void> _editProject([CrochetProject? existing]) async {
     final name = TextEditingController(text: existing?.name ?? '');
-    final description = TextEditingController(text: existing?.description ?? '');
-    final images = TextEditingController(text: existing?.imagePaths.join('\n') ?? '');
+    final description = TextEditingController(
+      text: existing?.description ?? '',
+    );
+    final images = TextEditingController(
+      text: existing?.imagePaths.join('\n') ?? '',
+    );
     final video = TextEditingController(text: existing?.videoUrl ?? '');
     var pdfPath = existing?.pdfPath;
     var status = existing?.status ?? 'Em andamento';
@@ -868,8 +1137,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       controller: name,
                       autofocus: true,
                       textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(labelText: 'Nome do projeto *'),
-                      validator: (value) => value == null || value.trim().isEmpty ? 'Informe um nome.' : null,
+                      decoration: const InputDecoration(
+                        labelText: 'Nome do projeto *',
+                      ),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Informe um nome.'
+                          : null,
                     ),
                     const SizedBox(height: 10),
                     TextFormField(
@@ -882,14 +1156,18 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     TextFormField(
                       controller: video,
                       keyboardType: TextInputType.url,
-                      decoration: const InputDecoration(labelText: 'Link do vídeo'),
+                      decoration: const InputDecoration(
+                        labelText: 'Link do vídeo',
+                      ),
                       validator: (value) {
                         final text = value?.trim() ?? '';
                         if (text.isEmpty) return null;
                         final uri = Uri.tryParse(text);
-                        return uri != null && uri.host.isNotEmpty &&
-                            (uri.scheme == 'https' || uri.scheme == 'http')
-                            ? null : 'Informe um link HTTP ou HTTPS.';
+                        return uri != null &&
+                                uri.host.isNotEmpty &&
+                                (uri.scheme == 'https' || uri.scheme == 'http')
+                            ? null
+                            : 'Informe um link HTTP ou HTTPS.';
                       },
                     ),
                     if (pdfPath != null)
@@ -904,16 +1182,22 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       ),
                     OutlinedButton.icon(
                       icon: const Icon(Icons.picture_as_pdf_outlined),
-                      label: Text(pdfPath == null ? 'Anexar PDF' : 'Trocar PDF'),
+                      label: Text(
+                        pdfPath == null ? 'Anexar PDF' : 'Trocar PDF',
+                      ),
                       onPressed: () async {
                         final picked = await FilePicker.pickFile(
-                          type: FileType.custom, allowedExtensions: ['pdf'],
+                          type: FileType.custom,
+                          allowedExtensions: ['pdf'],
                         );
                         final source = picked?.path;
                         if (source == null || !context.mounted) return;
-                        final directory = await getApplicationDocumentsDirectory();
-                        final destination = p.join(directory.path,
-                          'receita-${DateTime.now().microsecondsSinceEpoch}.pdf');
+                        final directory =
+                            await getApplicationDocumentsDirectory();
+                        final destination = p.join(
+                          directory.path,
+                          'receita-${DateTime.now().microsecondsSinceEpoch}.pdf',
+                        );
                         await File(source).copy(destination);
                         if (context.mounted) {
                           setDialogState(() => pdfPath = destination);
@@ -924,22 +1208,46 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     DropdownButtonFormField<String>(
                       value: status,
                       decoration: const InputDecoration(labelText: 'Status'),
-                      items: const ['Não iniciado', 'Em andamento', 'Pausado', 'Concluído']
-                          .map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
-                      onChanged: (value) => setDialogState(() => status = value ?? status),
+                      items:
+                          const [
+                                'Não iniciado',
+                                'Em andamento',
+                                'Pausado',
+                                'Concluído',
+                              ]
+                              .map(
+                                (value) => DropdownMenuItem(
+                                  value: value,
+                                  child: Text(value),
+                                ),
+                              )
+                              .toList(),
+                      onChanged: (value) =>
+                          setDialogState(() => status = value ?? status),
                     ),
                     const SizedBox(height: 10),
                     DropdownButtonFormField<String?>(
                       value: recipeId,
-                      decoration: const InputDecoration(labelText: 'Receita vinculada'),
+                      decoration: const InputDecoration(
+                        labelText: 'Receita vinculada',
+                      ),
                       items: [
-                        const DropdownMenuItem<String?>(value: null, child: Text('Sem receita')),
-                        ..._state.recipes.map((recipe) => DropdownMenuItem<String?>(
-                              value: recipe.id,
-                              child: Text(recipe.title, overflow: TextOverflow.ellipsis),
-                            )),
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('Sem receita'),
+                        ),
+                        ..._state.recipes.map(
+                          (recipe) => DropdownMenuItem<String?>(
+                            value: recipe.id,
+                            child: Text(
+                              recipe.title,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
                       ],
-                      onChanged: (value) => setDialogState(() => recipeId = value),
+                      onChanged: (value) =>
+                          setDialogState(() => recipeId = value),
                     ),
                     const SizedBox(height: 12),
                     Align(
@@ -950,7 +1258,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         children: [
                           OutlinedButton.icon(
                             icon: const Icon(Icons.calendar_today_outlined),
-                            label: Text(startedAt == null ? 'Data de início' : 'Início: ${_dateLabel(startedAt!)}'),
+                            label: Text(
+                              startedAt == null
+                                  ? 'Data de início'
+                                  : 'Início: ${_dateLabel(startedAt!)}',
+                            ),
                             onPressed: () async {
                               final date = await showDatePicker(
                                 context: context,
@@ -965,7 +1277,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                           ),
                           OutlinedButton.icon(
                             icon: const Icon(Icons.event_outlined),
-                            label: Text(targetDate == null ? 'Prazo' : 'Prazo: ${_dateLabel(targetDate!)}'),
+                            label: Text(
+                              targetDate == null
+                                  ? 'Prazo'
+                                  : 'Prazo: ${_dateLabel(targetDate!)}',
+                            ),
                             onPressed: () async {
                               final date = await showDatePicker(
                                 context: context,
@@ -996,7 +1312,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       maxLines: 4,
                       decoration: const InputDecoration(
                         labelText: 'Fotos adicionadas (ou URLs)',
-                        helperText: 'Uma referência por linha. Fotos da galeria ficam salvas no app.',
+                        helperText:
+                            'Uma referência por linha. Fotos da galeria ficam salvas no app.',
                         prefixIcon: Icon(Icons.photo_library_outlined),
                       ),
                     ),
@@ -1006,7 +1323,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
             FilledButton(
               onPressed: () {
                 if (formKey.currentState!.validate()) {
@@ -1022,20 +1342,24 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
     if (result == true && mounted) {
       final now = DateTime.now();
-      await _state.saveProject(CrochetProject(
-        id: existing?.id ?? now.microsecondsSinceEpoch.toString(),
-        name: name.text.trim(),
-        createdAt: existing?.createdAt ?? now,
-        description: description.text.trim(),
-        recipeId: recipeId,
-        status: status,
-        startedAt: startedAt,
-        targetDate: targetDate,
-        completedAt: status == 'Concluído' ? (existing?.completedAt ?? now) : null,
-        imagePaths: _lines(images.text),
-        videoUrl: video.text.trim().isEmpty ? null : video.text.trim(),
-        pdfPath: pdfPath,
-      ));
+      await _state.saveProject(
+        CrochetProject(
+          id: existing?.id ?? now.microsecondsSinceEpoch.toString(),
+          name: name.text.trim(),
+          createdAt: existing?.createdAt ?? now,
+          description: description.text.trim(),
+          recipeId: recipeId,
+          status: status,
+          startedAt: startedAt,
+          targetDate: targetDate,
+          completedAt: status == 'Concluído'
+              ? (existing?.completedAt ?? now)
+              : null,
+          imagePaths: _lines(images.text),
+          videoUrl: video.text.trim().isEmpty ? null : video.text.trim(),
+          pdfPath: pdfPath,
+        ),
+      );
     }
     name.dispose();
     description.dispose();
@@ -1045,14 +1369,24 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   Future<void> _editRecipe([CrochetRecipe? existing]) async {
     final title = TextEditingController(text: existing?.title ?? '');
-    final description = TextEditingController(text: existing?.description ?? '');
-    final materials = TextEditingController(text: existing?.materials.join('\n') ?? '');
+    final description = TextEditingController(
+      text: existing?.description ?? '',
+    );
+    final materials = TextEditingController(
+      text: existing?.materials.join('\n') ?? '',
+    );
     final yarn = TextEditingController(text: existing?.yarn ?? '');
-    final yarnQuantity = TextEditingController(text: existing?.yarnQuantity ?? '');
+    final yarnQuantity = TextEditingController(
+      text: existing?.yarnQuantity ?? '',
+    );
     final hook = TextEditingController(text: existing?.hook ?? '');
     final gauge = TextEditingController(text: existing?.gauge ?? '');
-    final instructions = TextEditingController(text: existing?.instructions.join('\n') ?? '');
-    final images = TextEditingController(text: existing?.imagePaths.join('\n') ?? '');
+    final instructions = TextEditingController(
+      text: existing?.instructions.join('\n') ?? '',
+    );
+    final images = TextEditingController(
+      text: existing?.imagePaths.join('\n') ?? '',
+    );
     var favorite = existing?.isFavorite ?? false;
     final formKey = GlobalKey<FormState>();
 
@@ -1073,32 +1407,70 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       controller: title,
                       autofocus: true,
                       textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(labelText: 'Título da receita *'),
-                      validator: (value) => value == null || value.trim().isEmpty ? 'Informe um título.' : null,
+                      decoration: const InputDecoration(
+                        labelText: 'Título da receita *',
+                      ),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Informe um título.'
+                          : null,
                     ),
                     const SizedBox(height: 10),
-                    TextFormField(controller: description, minLines: 2, maxLines: 3, decoration: const InputDecoration(labelText: 'Descrição')),
+                    TextFormField(
+                      controller: description,
+                      minLines: 2,
+                      maxLines: 3,
+                      decoration: const InputDecoration(labelText: 'Descrição'),
+                    ),
                     const SizedBox(height: 10),
                     TextFormField(
                       controller: materials,
                       minLines: 2,
                       maxLines: 5,
-                      decoration: const InputDecoration(labelText: 'Materiais', helperText: 'Um material por linha.'),
+                      decoration: const InputDecoration(
+                        labelText: 'Materiais',
+                        helperText: 'Um material por linha.',
+                      ),
                     ),
                     const SizedBox(height: 10),
-                    TextFormField(controller: yarn, decoration: const InputDecoration(labelText: 'Tipo / nome do fio')),
+                    TextFormField(
+                      controller: yarn,
+                      decoration: const InputDecoration(
+                        labelText: 'Tipo / nome do fio',
+                      ),
+                    ),
                     const SizedBox(height: 10),
-                    TextFormField(controller: yarnQuantity, decoration: const InputDecoration(labelText: 'Quantidade de fio (ex.: 2 novelos de 100 g)')),
+                    TextFormField(
+                      controller: yarnQuantity,
+                      decoration: const InputDecoration(
+                        labelText:
+                            'Quantidade de fio (ex.: 2 novelos de 100 g)',
+                      ),
+                    ),
                     const SizedBox(height: 10),
-                    TextFormField(controller: hook, decoration: const InputDecoration(labelText: 'Agulha (ex.: 4 mm)')),
+                    TextFormField(
+                      controller: hook,
+                      decoration: const InputDecoration(
+                        labelText: 'Agulha (ex.: 4 mm)',
+                      ),
+                    ),
                     const SizedBox(height: 10),
-                    TextFormField(controller: gauge, decoration: const InputDecoration(labelText: 'Amostra / tensão (ex.: 10 x 10 cm = 18 pb x 20 carr.)')),
+                    TextFormField(
+                      controller: gauge,
+                      decoration: const InputDecoration(
+                        labelText:
+                            'Amostra / tensão (ex.: 10 x 10 cm = 18 pb x 20 carr.)',
+                      ),
+                    ),
                     const SizedBox(height: 10),
                     TextFormField(
                       controller: instructions,
                       minLines: 4,
                       maxLines: 10,
-                      decoration: const InputDecoration(labelText: 'Instruções por etapas', helperText: 'Uma etapa por linha.'),
+                      decoration: const InputDecoration(
+                        labelText: 'Instruções por etapas',
+                        helperText: 'Uma etapa por linha.',
+                      ),
                     ),
                     const SizedBox(height: 10),
                     Align(
@@ -1115,14 +1487,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       maxLines: 4,
                       decoration: const InputDecoration(
                         labelText: 'Imagens adicionadas (ou URLs)',
-                        helperText: 'Uma referência por linha. Imagens da galeria ficam salvas no app.',
+                        helperText:
+                            'Uma referência por linha. Imagens da galeria ficam salvas no app.',
                       ),
                     ),
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
                       value: favorite,
                       title: const Text('Adicionar aos favoritos'),
-                      onChanged: (value) => setDialogState(() => favorite = value ?? false),
+                      onChanged: (value) =>
+                          setDialogState(() => favorite = value ?? false),
                     ),
                   ],
                 ),
@@ -1130,7 +1504,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
             FilledButton(
               onPressed: () {
                 if (formKey.currentState!.validate()) {
@@ -1145,21 +1522,33 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     );
 
     if (result == true && mounted) {
-      await _state.saveRecipe(CrochetRecipe(
-        id: existing?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
-        title: title.text.trim(),
-        description: description.text.trim(),
-        materials: _lines(materials.text),
-        yarn: yarn.text.trim(),
-        yarnQuantity: yarnQuantity.text.trim(),
-        hook: hook.text.trim(),
-        gauge: gauge.text.trim(),
-        instructions: _lines(instructions.text),
-        imagePaths: _lines(images.text),
-        isFavorite: favorite,
-      ));
+      await _state.saveRecipe(
+        CrochetRecipe(
+          id: existing?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
+          title: title.text.trim(),
+          description: description.text.trim(),
+          materials: _lines(materials.text),
+          yarn: yarn.text.trim(),
+          yarnQuantity: yarnQuantity.text.trim(),
+          hook: hook.text.trim(),
+          gauge: gauge.text.trim(),
+          instructions: _lines(instructions.text),
+          imagePaths: _lines(images.text),
+          isFavorite: favorite,
+        ),
+      );
     }
-    for (final controller in [title, description, materials, yarn, yarnQuantity, hook, gauge, instructions, images]) {
+    for (final controller in [
+      title,
+      description,
+      materials,
+      yarn,
+      yarnQuantity,
+      hook,
+      gauge,
+      instructions,
+      images,
+    ]) {
       controller.dispose();
     }
   }

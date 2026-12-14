@@ -37,17 +37,20 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
   @override
   Widget build(BuildContext context) {
     final filtered = widget.projects.where((project) {
-      final matchesText = project.name.toLowerCase().contains(query.toLowerCase()) ||
+      final matchesText =
+          project.name.toLowerCase().contains(query.toLowerCase()) ||
           project.description.toLowerCase().contains(query.toLowerCase());
       final matchesStatus = status == 'Todos' || project.status == status;
       return matchesText && matchesStatus;
-    }).toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    }).toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Text('Seus projetos', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800)),
+        const Text(
+          'Seus projetos',
+          style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800),
+        ),
         const SizedBox(height: 5),
         const Text('Organize suas peças e acompanhe cada etapa.'),
         const SizedBox(height: 16),
@@ -58,15 +61,29 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
         ),
         const SizedBox(height: 12),
         TextField(
-          decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Pesquisar projetos'),
+          decoration: const InputDecoration(
+            prefixIcon: Icon(Icons.search),
+            hintText: 'Pesquisar projetos',
+          ),
           onChanged: (value) => setState(() => query = value),
         ),
         const SizedBox(height: 10),
         DropdownButtonFormField<String>(
           initialValue: status,
           decoration: const InputDecoration(labelText: 'Filtrar por status'),
-          items: const ['Todos', 'Não iniciado', 'Em andamento', 'Concluído', 'Pausado']
-              .map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+          items:
+              const [
+                    'Todos',
+                    'Não iniciado',
+                    'Em andamento',
+                    'Concluído',
+                    'Pausado',
+                  ]
+                  .map(
+                    (value) =>
+                        DropdownMenuItem(value: value, child: Text(value)),
+                  )
+                  .toList(),
           onChanged: (value) => setState(() => status = value ?? 'Todos'),
         ),
         const SizedBox(height: 12),
@@ -83,14 +100,31 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
             }
             return Card(
               child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                leading: CircleAvatar(backgroundColor: Theme.of(context).colorScheme.primaryContainer, child: Icon(Icons.shopping_bag_outlined, color: Theme.of(context).colorScheme.onPrimaryContainer)),
-                title: Text(project.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text([
-                  project.status,
-                  if (recipe != null) 'Receita: ${recipe.title}',
-                  if (project.targetDate != null) 'Prazo: ${_dateLabel(project.targetDate!)}',
-                ].join(' • ')),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                leading: CircleAvatar(
+                  backgroundColor: Theme.of(
+                    context,
+                  ).colorScheme.primaryContainer,
+                  child: Icon(
+                    Icons.shopping_bag_outlined,
+                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+                  ),
+                ),
+                title: Text(
+                  project.name,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  [
+                    project.status,
+                    if (recipe != null) 'Receita: ${recipe.title}',
+                    if (project.targetDate != null)
+                      'Prazo: ${_dateLabel(project.targetDate!)}',
+                  ].join(' • '),
+                ),
                 isThreeLine: project.description.isNotEmpty,
                 trailing: PopupMenuButton<String>(
                   onSelected: (value) {
@@ -102,14 +136,29 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                     if (value == 'delete') widget.onDelete(project.id);
                   },
                   itemBuilder: (_) => [
-                    const PopupMenuItem(value: 'counter', child: Text('Abrir contador')),
-                    const PopupMenuItem(value: 'widget', child: Text('Usar no widget')),
+                    const PopupMenuItem(
+                      value: 'counter',
+                      child: Text('Abrir contador'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'widget',
+                      child: Text('Usar no widget'),
+                    ),
                     if (project.videoUrl != null)
-                      const PopupMenuItem(value: 'video', child: Text('Abrir vídeo')),
+                      const PopupMenuItem(
+                        value: 'video',
+                        child: Text('Abrir vídeo'),
+                      ),
                     if (project.pdfPath != null)
-                      const PopupMenuItem(value: 'pdf', child: Text('Abrir PDF')),
+                      const PopupMenuItem(
+                        value: 'pdf',
+                        child: Text('Abrir PDF'),
+                      ),
                     const PopupMenuItem(value: 'edit', child: Text('Editar')),
-                    const PopupMenuItem(value: 'delete', child: Text('Excluir')),
+                    const PopupMenuItem(
+                      value: 'delete',
+                      child: Text('Excluir'),
+                    ),
                   ],
                 ),
                 onTap: () => widget.onEdit(project),
@@ -127,19 +176,32 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(children: [
-            Icon(Icons.yard_outlined, color: Theme.of(context).colorScheme.primary, size: 42),
-            const SizedBox(height: 10),
-            const Text('Nenhum projeto encontrado', style: TextStyle(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 5),
-            const Text('Adicione um projeto ou ajuste a pesquisa.', textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            TextButton(onPressed: onAdd, child: const Text('Criar projeto')),
-          ]),
-        ),
-      );
+    child: Padding(
+      padding: const EdgeInsets.all(28),
+      child: Column(
+        children: [
+          Icon(
+            Icons.yard_outlined,
+            color: Theme.of(context).colorScheme.primary,
+            size: 42,
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'Nenhum projeto encontrado',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 5),
+          const Text(
+            'Adicione um projeto ou ajuste a pesquisa.',
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 12),
+          TextButton(onPressed: onAdd, child: const Text('Criar projeto')),
+        ],
+      ),
+    ),
+  );
 }
 
-String _dateLabel(DateTime date) => '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+String _dateLabel(DateTime date) =>
+    '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';

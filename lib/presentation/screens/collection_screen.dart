@@ -28,69 +28,75 @@ class CollectionScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
+    padding: const EdgeInsets.all(20),
+    children: [
+      Text(
+        title,
+        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+      ),
+      const SizedBox(height: 6),
+      Text(
+        subtitle,
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+      ),
+      const SizedBox(height: 18),
+      FilledButton.icon(
+        onPressed: onAdd,
+        icon: const Icon(Icons.add),
+        label: const Text('Adicionar'),
+      ),
+      const SizedBox(height: 12),
+      if (items.isEmpty)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 35, horizontal: 20),
+            child: Column(
+              children: [
+                Icon(
+                  icon,
+                  size: 38,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Ainda não há itens por aqui.',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Use o botão acima para adicionar o primeiro.',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 6),
-          Text(subtitle, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-          const SizedBox(height: 18),
-          FilledButton.icon(
-            onPressed: onAdd,
-            icon: const Icon(Icons.add),
-            label: const Text('Adicionar'),
-          ),
-          const SizedBox(height: 12),
-          if (items.isEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 35,
-                  horizontal: 20,
-                ),
-                child: Column(
-                  children: [
-                    Icon(icon, size: 38, color: Theme.of(context).colorScheme.primary),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Ainda não há itens por aqui.',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Use o botão acima para adicionar o primeiro.',
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
+        )
+      else
+        ...items.map(
+          (item) => Card(
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                child: Icon(
+                  icon,
+                  color: Theme.of(context).colorScheme.onPrimaryContainer,
                 ),
               ),
-            )
-          else
-            ...items.map(
-              (item) => Card(
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                    child: Icon(icon, color: Theme.of(context).colorScheme.onPrimaryContainer),
-                  ),
-                  title: Text(
-                    item.label,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  trailing: IconButton(
-                    tooltip: 'Excluir',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () => onDelete(item.id),
-                  ),
-                ),
+              title: Text(
+                item.label,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              trailing: IconButton(
+                tooltip: 'Excluir',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => onDelete(item.id),
               ),
             ),
-        ],
-      );
+          ),
+        ),
+    ],
+  );
 }
