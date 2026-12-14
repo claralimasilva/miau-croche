@@ -135,38 +135,90 @@ class _CloudPanelState extends State<CloudPanel> {
         ),
       ) ==
       true;
+  Future<void> showLoginSuccess() async {
+    await readOptions();
+    if (!mounted) return;
+    setState(() => status = 'Conta Miau conectada com sucesso!');
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Conta Miau conectada com sucesso!')),
+    );
+  }
+
   Future<void> verifyEmail(String email) async {
-    String token = '';
-    final choice = await showDialog<String>(
+    while (mounted) {
+      String token = '';
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Confirmar e-mail'),
+          content: TextField(
+            keyboardType: TextInputType.number,
+            onChanged: (v) => token = v.trim(),
+            decoration: const InputDecoration(labelText: 'Código de seis dígitos'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 'resend'),
+              child: const Text('Reenviar código'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, 'verify'),
+              child: const Text('Confirmar'),
+            ),
+          ],
+        ),
+      );
+      if (choice == null) return;
+      if (choice == 'resend') {
+        await cloud.resendConfirmation(email);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Novo código enviado.')),
+        );
+        continue;
+      }
+      if (!RegExp(r'^\d{6}$').hasMatch(token)) {
+        throw const CloudFailure('Informe os seis dígitos do código.');
+      }
+      await cloud.confirmEmail(email, token);
+      return;
+    }
+  }
+
+  Future<void> confirmExistingEmail() async {
+    String email = '';
+    final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Confirmar e-mail'),
+        title: const Text('Confirmar Conta Miau'),
         content: TextField(
-          keyboardType: TextInputType.number,
-          onChanged: (v) => token = v.trim(),
-          decoration: const InputDecoration(labelText: 'Código do e-mail'),
+          keyboardType: TextInputType.emailAddress,
+          onChanged: (v) => email = v.trim(),
+          decoration: const InputDecoration(labelText: 'E-mail'),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
+            onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Cancelar'),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, 'resend'),
-            child: const Text('Reenviar código'),
-          ),
           FilledButton(
-            onPressed: () => Navigator.pop(ctx, 'verify'),
-            child: const Text('Confirmar'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Continuar'),
           ),
         ],
       ),
     );
-    if (choice == 'resend') {
-      await cloud.resendConfirmation(email);
-      if (mounted) setState(() => status = 'Novo código enviado. Confirme seu e-mail.');
-    } else if (choice == 'verify') {
-      if (!RegExp(r'^\d{6}
+    if (ok == true && mounted && email.isNotEmpty) {
+      await verifyEmail(email);
+      if (cloud.userId != null) await showLoginSuccess();
+    }
+  }
+
+  Future<void> login(bool create) async {
     String email = '', password = '';
     final ok = await showDialog<bool>(
       context: context,
@@ -208,7 +260,7 @@ class _CloudPanelState extends State<CloudPanel> {
     } else {
       await cloud.signIn(email.trim(), password);
     }
-    if (cloud.userId != null) await readOptions();
+    if (cloud.userId != null) await showLoginSuccess();
   }
 
   Future<Map<String, dynamic>> snapshot() => cloudSnapshot(widget.state);
@@ -391,7 +443,14 @@ class _CloudPanelState extends State<CloudPanel> {
     child: ExpansionTile(
       leading: const Icon(Icons.cloud_outlined),
       title: const Text('Conta e backup'),
-      subtitle: Text(cloud.email ?? 'Opcional • use o app offline'),
+      subtitle: Text(
+        cloud.userId == null
+            ? 'Opcional • use o app offline'
+            : 'Conta conectada • ${cloud.email ?? ''}',
+      ),
+      trailing: cloud.userId == null
+          ? null
+          : Icon(Icons.check_circle_outline, color: Theme.of(context).colorScheme.primary),
       children: [
         if (busy) const LinearProgressIndicator(),
         if (cloud.userId == null) ...[
