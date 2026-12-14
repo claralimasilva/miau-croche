@@ -14,6 +14,7 @@ class CloudPanel extends StatefulWidget {
   @override
   State<CloudPanel> createState() => _CloudPanelState();
 }
+
 class _CloudPanelState extends State<CloudPanel> {
   final client = http.Client();
   late final cloud = MiauCloud(client);
@@ -24,63 +25,117 @@ class _CloudPanelState extends State<CloudPanel> {
     super.initState();
     run(cloud.readSession);
   }
+
   @override
   void dispose() {
     client.close();
     super.dispose();
   }
+
   Future<void> run(Future<void> Function() action) async {
     if (busy) return;
-    setState(() { busy = true; status = ''; });
+    setState(() {
+      busy = true;
+      status = '';
+    });
     try {
       await action();
     } on CloudFailure catch (e) {
       if (mounted) setState(() => status = e.message);
     } catch (_) {
-      if (mounted) setState(() => status = 'Não foi possível concluir. Confira a conexão e os dados.');
+      if (mounted)
+        setState(
+          () => status =
+              'Não foi possível concluir. Confira a conexão e os dados.',
+        );
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
+
   Future<bool> confirm(String title, String message) async =>
-    await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: Text(title), content: Text(message), actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirmar')),
-      ])) == true;
+      await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(title),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Confirmar'),
+            ),
+          ],
+        ),
+      ) ==
+      true;
   Future<void> login(bool create) async {
     String email = '', password = '';
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: Text(create ? 'Criar Conta Miau' : 'Entrar na Conta Miau'),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(keyboardType: TextInputType.emailAddress, onChanged: (v) => email = v,
-          decoration: const InputDecoration(labelText: 'E-mail')),
-        TextField(obscureText: true, onChanged: (v) => password = v,
-          decoration: const InputDecoration(labelText: 'Senha')),
-      ]), actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Continuar')),
-      ]));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(create ? 'Criar Conta Miau' : 'Entrar na Conta Miau'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              keyboardType: TextInputType.emailAddress,
+              onChanged: (v) => email = v,
+              decoration: const InputDecoration(labelText: 'E-mail'),
+            ),
+            TextField(
+              obscureText: true,
+              onChanged: (v) => password = v,
+              decoration: const InputDecoration(labelText: 'Senha'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Continuar'),
+          ),
+        ],
+      ),
+    );
     if (ok != true) return;
     if (create) {
       final signed = await cloud.signUp(email.trim(), password);
-      if (!signed && mounted) setState(() => status = 'Confirme seu e-mail antes de entrar.');
+      if (!signed && mounted)
+        setState(() => status = 'Confirme seu e-mail antes de entrar.');
     } else {
       await cloud.signIn(email.trim(), password);
     }
   }
+
   Map<String, dynamic> snapshot() {
     final data = widget.state.createBackupSnapshot();
     if (data.sessions.any((s) => s.endedAt == null)) {
       throw const CloudFailure('Finalize o cronômetro antes de sincronizar.');
     }
-    if (data.projects.any((p) => p.imagePaths.isNotEmpty || p.pdfPath != null) ||
+    if (data.projects.any(
+          (p) => p.imagePaths.isNotEmpty || p.pdfPath != null,
+        ) ||
         data.recipes.any((r) => r.imagePaths.isNotEmpty)) {
-      throw const CloudFailure('Anexos ainda não são compatíveis com a nuvem. Use o backup local.');
+      throw const CloudFailure(
+        'Anexos ainda não são compatíveis com a nuvem. Use o backup local.',
+      );
     }
-    return Map<String, dynamic>.from(CrochetBackup(data: data,
-      createdAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true)).toJson());
+    return Map<String, dynamic>.from(
+      CrochetBackup(
+        data: data,
+        createdAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      ).toJson(),
+    );
   }
+
   Future<void> sync() async {
     await widget.readWidgets();
     final local = snapshot();
@@ -91,28 +146,51 @@ class _CloudPanelState extends State<CloudPanel> {
     final remote = await cloud.fetch();
     if (!mounted) return;
     if (remote == null && base != null) {
-      if (!await confirm('Backup removido na nuvem', 'Deseja criar uma nova cópia a partir dos dados deste aparelho?')) return;
+      if (!await confirm(
+        'Backup removido na nuvem',
+        'Deseja criar uma nova cópia a partir dos dados deste aparelho?',
+      ))
+        return;
     }
     var result = local;
     if (remote != null) {
       final decoded = CrochetBackup.decode(jsonEncode(remote.payload));
-      if (decoded.images.isNotEmpty || decoded.data.sessions.any((s) => s.endedAt == null) ||
-          decoded.data.projects.any((p) => p.imagePaths.isNotEmpty || p.pdfPath != null) ||
+      if (decoded.images.isNotEmpty ||
+          decoded.data.sessions.any((s) => s.endedAt == null) ||
+          decoded.data.projects.any(
+            (p) => p.imagePaths.isNotEmpty || p.pdfPath != null,
+          ) ||
           decoded.data.recipes.any((r) => r.imagePaths.isNotEmpty)) {
-        throw const CloudFailure('Backup remoto contém uma sessão ativa ou anexos não compatíveis.');
+        throw const CloudFailure(
+          'Backup remoto contém uma sessão ativa ou anexos não compatíveis.',
+        );
       }
       final plan = CrochetCloudMerge(local, remote.payload, base: base);
       result = plan.resolve();
       final choices = <String>{};
       for (final conflict in List<String>.of(plan.conflicts)) {
         if (!mounted) return;
-        final choice = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-          title: const Text('Alterações em conflito'), content: Text(conflict),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Neste aparelho')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Na nuvem')),
-          ]));
+        final choice = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Alterações em conflito'),
+            content: Text(conflict),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancelar'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Neste aparelho'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Na nuvem'),
+              ),
+            ],
+          ),
+        );
         if (choice == null) return;
         if (choice) choices.add(conflict);
       }
@@ -120,7 +198,11 @@ class _CloudPanelState extends State<CloudPanel> {
     }
     final backup = CrochetBackup.decode(jsonEncode(result));
     if (!mounted) return;
-    if (!await confirm('Sincronizar dados?', 'As alterações escolhidas serão aplicadas neste aparelho e na nuvem.')) return;
+    if (!await confirm(
+      'Sincronizar dados?',
+      'As alterações escolhidas serão aplicadas neste aparelho e na nuvem.',
+    ))
+      return;
     await widget.readWidgets();
     if (!sameCloudValue(local, snapshot())) {
       throw const CloudFailure('Os dados mudaram. Tente novamente.');
@@ -130,14 +212,21 @@ class _CloudPanelState extends State<CloudPanel> {
     }
     await widget.readWidgets();
     if (!sameCloudValue(local, snapshot())) {
-      throw const CloudFailure('Os dados locais mudaram. Sincronize novamente.');
+      throw const CloudFailure(
+        'Os dados locais mudaram. Sincronize novamente.',
+      );
     }
     await widget.state.restoreBackup(backup.data, merge: false);
     await prefs.setString(key, jsonEncode(result));
     if (mounted) setState(() => status = 'Dados sincronizados.');
   }
+
   Future<void> removeBackup() async {
-    if (!await confirm('Excluir backup do Miau Crochê?', 'Os dados locais e dos outros aplicativos serão mantidos.')) return;
+    if (!await confirm(
+      'Excluir backup do Miau Crochê?',
+      'Os dados locais e dos outros aplicativos serão mantidos.',
+    ))
+      return;
     final remote = await cloud.fetch();
     if (remote != null) await cloud.delete(remote.revision);
     final prefs = await SharedPreferences.getInstance();
@@ -147,38 +236,84 @@ class _CloudPanelState extends State<CloudPanel> {
     }
     if (mounted) setState(() => status = 'Backup removido.');
   }
+
   Future<void> removeAccount() async {
     String phrase = '', password = '';
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Excluir Conta Miau de todos os aplicativos?'),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text('Digite EXCLUIR CONTA MIAU e sua senha. Os dados locais serão mantidos.'),
-        TextField(onChanged: (v) => phrase = v),
-        TextField(obscureText: true, onChanged: (v) => password = v),
-      ]), actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Excluir conta')),
-      ]));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Excluir Conta Miau de todos os aplicativos?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Digite EXCLUIR CONTA MIAU e sua senha. Os dados locais serão mantidos.',
+            ),
+            TextField(onChanged: (v) => phrase = v),
+            TextField(obscureText: true, onChanged: (v) => password = v),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Excluir conta'),
+          ),
+        ],
+      ),
+    );
     if (ok != true || phrase != 'EXCLUIR CONTA MIAU') return;
     await cloud.deleteAccount(password);
     if (mounted) setState(() => status = 'Conta excluída.');
   }
+
   @override
-  Widget build(BuildContext context) => Card(child: ExpansionTile(
-    leading: const Icon(Icons.cloud_outlined), title: const Text('Conta e backup'),
-    subtitle: Text(cloud.email ?? 'Opcional • use o app offline'),
-    children: [
-      if (busy) const LinearProgressIndicator(),
-      if (cloud.userId == null) ...[
-        ListTile(title: const Text('Entrar'), enabled: !busy, onTap: () => run(() => login(false))),
-        ListTile(title: const Text('Criar conta'), enabled: !busy, onTap: () => run(() => login(true))),
-      ] else ...[
-        ListTile(title: const Text('Sincronizar e restaurar'), enabled: !busy, onTap: () => run(sync)),
-        ListTile(title: const Text('Sair'), enabled: !busy, onTap: () => run(cloud.signOut)),
-        ListTile(title: const Text('Excluir backup deste app'), enabled: !busy, onTap: () => run(removeBackup)),
-        ListTile(title: const Text('Excluir Conta Miau'), enabled: !busy, onTap: () => run(removeAccount)),
+  Widget build(BuildContext context) => Card(
+    child: ExpansionTile(
+      leading: const Icon(Icons.cloud_outlined),
+      title: const Text('Conta e backup'),
+      subtitle: Text(cloud.email ?? 'Opcional • use o app offline'),
+      children: [
+        if (busy) const LinearProgressIndicator(),
+        if (cloud.userId == null) ...[
+          ListTile(
+            title: const Text('Entrar'),
+            enabled: !busy,
+            onTap: () => run(() => login(false)),
+          ),
+          ListTile(
+            title: const Text('Criar conta'),
+            enabled: !busy,
+            onTap: () => run(() => login(true)),
+          ),
+        ] else ...[
+          ListTile(
+            title: const Text('Sincronizar e restaurar'),
+            enabled: !busy,
+            onTap: () => run(sync),
+          ),
+          ListTile(
+            title: const Text('Sair'),
+            enabled: !busy,
+            onTap: () => run(cloud.signOut),
+          ),
+          ListTile(
+            title: const Text('Excluir backup deste app'),
+            enabled: !busy,
+            onTap: () => run(removeBackup),
+          ),
+          ListTile(
+            title: const Text('Excluir Conta Miau'),
+            enabled: !busy,
+            onTap: () => run(removeAccount),
+          ),
+        ],
+        if (status.isNotEmpty)
+          Padding(padding: const EdgeInsets.all(12), child: Text(status)),
       ],
-      if (status.isNotEmpty) Padding(padding: const EdgeInsets.all(12), child: Text(status)),
-    ],
-  ));
+    ),
+  );
 }

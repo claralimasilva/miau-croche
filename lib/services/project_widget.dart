@@ -42,9 +42,12 @@ class ProjectWidget {
     await readState();
   }
 
-  Future<void> update(List<WidgetProject> projects, {String? selectCounterId}) async {
-    if (!Platform.isAndroid || (selectCounterId == null &&
-        listEquals(projects, _lastProjects))) {
+  Future<void> update(
+    List<WidgetProject> projects, {
+    String? selectCounterId,
+  }) async {
+    if (!Platform.isAndroid ||
+        (selectCounterId == null && listEquals(projects, _lastProjects))) {
       return;
     }
 
@@ -52,26 +55,26 @@ class ProjectWidget {
     await _call<void>('updateProjects', {
       'selectCounterId': selectCounterId,
       'projects': [
-        for (final item in projects) {
-          'projectId': item.projectId,
-          'counterId': item.counterId,
-          'name': item.name,
-          'stitches': item.stitches,
-          'rows': item.rows,
-          'seconds': item.seconds,
-          'runningSince': item.runningSince,
-          'widgetSource': item.widgetSource,
-          'widgetStitches': item.widgetStitches,
-          'widgetRows': item.widgetRows,
-        },
+        for (final item in projects)
+          {
+            'projectId': item.projectId,
+            'counterId': item.counterId,
+            'name': item.name,
+            'stitches': item.stitches,
+            'rows': item.rows,
+            'seconds': item.seconds,
+            'runningSince': item.runningSince,
+            'widgetSource': item.widgetSource,
+            'widgetStitches': item.widgetStitches,
+            'widgetRows': item.widgetRows,
+          },
       ],
     });
   }
 
-  Future<Map<Object?, Object?>> readCounts() async =>
-      Platform.isAndroid
-          ? await _call<Map<Object?, Object?>>('readCounts') ?? {}
-          : {};
+  Future<Map<Object?, Object?>> readCounts() async => Platform.isAndroid
+      ? await _call<Map<Object?, Object?>>('readCounts') ?? {}
+      : {};
 
   Future<bool> openVideo(String url) async =>
       Platform.isAndroid && (await _call<bool>('openVideo', url) ?? false);

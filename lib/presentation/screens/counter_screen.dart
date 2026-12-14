@@ -161,9 +161,12 @@ class CounterScreen extends StatelessWidget {
       orElse: () => counters.first,
     );
     final project = _projectFor(projects, selected.projectId);
-    final stitchProgress = selected.targetStitches == null || selected.targetStitches == 0
+    final stitchProgress =
+        selected.targetStitches == null || selected.targetStitches == 0
         ? null
-        : (selected.stitches / selected.targetStitches!).clamp(0.0, 1.0).toDouble();
+        : (selected.stitches / selected.targetStitches!)
+              .clamp(0.0, 1.0)
+              .toDouble();
     final rowProgress = selected.targetRows == null || selected.targetRows == 0
         ? null
         : (selected.rows / selected.targetRows!).clamp(0.0, 1.0).toDouble();
@@ -171,37 +174,60 @@ class CounterScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Text('Contadores de crochê', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+        const Text(
+          'Contadores de crochê',
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+        ),
         const SizedBox(height: 6),
         const Text('Crie contadores independentes para cada peça ou etapa.'),
         const SizedBox(height: 16),
-        Row(children: [
-          Expanded(
-            child: DropdownButtonFormField<String>(
-              key: ValueKey(selected.id),
-              initialValue: selected.id,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Contador'),
-              items: counters.map((counter) {
-                final owner = _projectFor(projects, counter.projectId);
-                final label = owner == null || owner.name.trim() == counter.name.trim()
-                    ? counter.name
-                    : '${counter.name} • ${owner.name}';
-                return DropdownMenuItem(
-                  value: counter.id,
-                  child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-                );
-              }).toList(),
-              onChanged: (value) { if (value != null) onSelectCounter(value); },
+        Row(
+          children: [
+            Expanded(
+              child: DropdownButtonFormField<String>(
+                key: ValueKey(selected.id),
+                initialValue: selected.id,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Contador'),
+                items: counters.map((counter) {
+                  final owner = _projectFor(projects, counter.projectId);
+                  final label =
+                      owner == null || owner.name.trim() == counter.name.trim()
+                      ? counter.name
+                      : '${counter.name} • ${owner.name}';
+                  return DropdownMenuItem(
+                    value: counter.id,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  if (value != null) onSelectCounter(value);
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filledTonal(
+              onPressed: onAddCounter,
+              icon: const Icon(Icons.add),
+              tooltip: 'Novo contador',
+            ),
+          ],
+        ),
+        if (project != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              'Projeto: ${project.name}',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
-          const SizedBox(width: 8),
-          IconButton.filledTonal(onPressed: onAddCounter, icon: const Icon(Icons.add), tooltip: 'Novo contador'),
-        ]),
-        if (project != null) Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text('Projeto: ${project.name}', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700)),
-        ),
         const SizedBox(height: 16),
         CounterCard(
           title: 'Pontos',
@@ -210,7 +236,13 @@ class CounterScreen extends StatelessWidget {
           onIncrement: onIncrementStitch,
           onDecrement: onDecrementStitch,
         ),
-        if (stitchProgress != null) _GoalProgress(label: 'Meta de pontos', value: selected.stitches, target: selected.targetStitches!, progress: stitchProgress),
+        if (stitchProgress != null)
+          _GoalProgress(
+            label: 'Meta de pontos',
+            value: selected.stitches,
+            target: selected.targetStitches!,
+            progress: stitchProgress,
+          ),
         const SizedBox(height: 14),
         CounterCard(
           title: 'Carreiras',
@@ -219,53 +251,92 @@ class CounterScreen extends StatelessWidget {
           onIncrement: onIncrementRow,
           onDecrement: onDecrementRow,
         ),
-        if (rowProgress != null) _GoalProgress(label: 'Meta de carreiras', value: selected.rows, target: selected.targetRows!, progress: rowProgress),
+        if (rowProgress != null)
+          _GoalProgress(
+            label: 'Meta de carreiras',
+            value: selected.rows,
+            target: selected.targetRows!,
+            progress: rowProgress,
+          ),
         Align(
           alignment: Alignment.centerRight,
-          child: TextButton.icon(onPressed: onUndo, icon: const Icon(Icons.undo_rounded), label: const Text('Desfazer última ação')),
+          child: TextButton.icon(
+            onPressed: onUndo,
+            icon: const Icon(Icons.undo_rounded),
+            label: const Text('Desfazer última ação'),
+          ),
         ),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(18),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Cronômetro da sessão', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-              const SizedBox(height: 10),
-              Center(child: Text(timeLabel, style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800))),
-              const SizedBox(height: 12),
-              Center(
-                child: TextButton.icon(
-                  onPressed: () => _editMaximum(context),
-                  icon: const Icon(Icons.notifications_none_rounded),
-                  label: Text(maximumMinutes == null
-                      ? 'Definir tempo máximo'
-                      : 'Tempo máximo · $maximumMinutes min'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Cronômetro da sessão',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
                 ),
-              ),
-              SizedBox(width: double.infinity, child: FilledButton.icon(
-                onPressed: onToggleTimer,
-                icon: Icon(isRunning ? Icons.pause_rounded : Icons.play_arrow_rounded),
-                label: Text(isRunning ? 'Pausar' : hasActiveSession ? 'Retomar' : 'Iniciar'),
-              )),
-              if (hasActiveSession) ...[
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
+                const SizedBox(height: 10),
+                Center(
+                  child: Text(
+                    timeLabel,
+                    style: const TextStyle(
+                      fontSize: 34,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Center(
                   child: TextButton.icon(
-                    onPressed: onFinishTimer,
-                    icon: const Icon(Icons.stop_rounded),
-                    label: const Text('Encerrar sessão'),
+                    onPressed: () => _editMaximum(context),
+                    icon: const Icon(Icons.notifications_none_rounded),
+                    label: Text(
+                      maximumMinutes == null
+                          ? 'Definir tempo máximo'
+                          : 'Tempo máximo · $maximumMinutes min',
+                    ),
                   ),
                 ),
                 SizedBox(
                   width: double.infinity,
-                  child: TextButton.icon(
-                    onPressed: () => _confirmResetTimer(context),
-                    icon: const Icon(Icons.restart_alt),
-                    label: const Text('Zerar cronômetro'),
+                  child: FilledButton.icon(
+                    onPressed: onToggleTimer,
+                    icon: Icon(
+                      isRunning
+                          ? Icons.pause_rounded
+                          : Icons.play_arrow_rounded,
+                    ),
+                    label: Text(
+                      isRunning
+                          ? 'Pausar'
+                          : hasActiveSession
+                          ? 'Retomar'
+                          : 'Iniciar',
+                    ),
                   ),
                 ),
+                if (hasActiveSession) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: TextButton.icon(
+                      onPressed: onFinishTimer,
+                      icon: const Icon(Icons.stop_rounded),
+                      label: const Text('Encerrar sessão'),
+                    ),
+                  ),
+                  SizedBox(
+                    width: double.infinity,
+                    child: TextButton.icon(
+                      onPressed: () => _confirmResetTimer(context),
+                      icon: const Icon(Icons.restart_alt),
+                      label: const Text('Zerar cronômetro'),
+                    ),
+                  ),
+                ],
               ],
-            ]),
+            ),
           ),
         ),
         Align(
@@ -276,10 +347,18 @@ class CounterScreen extends StatelessWidget {
                 context: context,
                 builder: (dialogContext) => AlertDialog(
                   title: const Text('Zerar contador?'),
-                  content: Text('Os pontos e as carreiras de "${selected.name}" serão zerados.'),
+                  content: Text(
+                    'Os pontos e as carreiras de "${selected.name}" serão zerados.',
+                  ),
                   actions: [
-                    TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
-                    FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Zerar')),
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialogContext, false),
+                      child: const Text('Cancelar'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(dialogContext, true),
+                      child: const Text('Zerar'),
+                    ),
                   ],
                 ),
               );
@@ -295,7 +374,12 @@ class CounterScreen extends StatelessWidget {
 }
 
 class _GoalProgress extends StatelessWidget {
-  const _GoalProgress({required this.label, required this.value, required this.target, required this.progress});
+  const _GoalProgress({
+    required this.label,
+    required this.value,
+    required this.target,
+    required this.progress,
+  });
   final String label;
   final int value;
   final int target;
@@ -304,19 +388,28 @@ class _GoalProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(left: 8, right: 8, bottom: 8),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-        Text('$value / $target'),
-      ]),
-      const SizedBox(height: 6),
-      ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(
-        value: progress,
-        minHeight: 9,
-        backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-        color: Theme.of(context).colorScheme.primary,
-      )),
-    ]),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+            Text('$value / $target'),
+          ],
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: LinearProgressIndicator(
+            value: progress,
+            minHeight: 9,
+            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+        ),
+      ],
+    ),
   );
 }
 

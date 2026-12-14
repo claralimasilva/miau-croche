@@ -10,7 +10,7 @@ class CrochetAppState extends ChangeNotifier {
 
   final CrochetRepository _repository;
   final Future<void> Function(String? sessionId, DateTime? alertAt)?
-      onSessionAlertChanged;
+  onSessionAlertChanged;
   int stitches = 0;
   int rows = 0;
   int elapsedSeconds = 0;
@@ -40,7 +40,14 @@ class CrochetAppState extends ChangeNotifier {
     sessions = data.sessions;
     activeSession = _findActiveSession();
     if (counters.isEmpty) {
-      counters = [CrochetCounter(id: 'general-counter', name: 'Contador geral', stitches: data.stitches, rows: data.rows)];
+      counters = [
+        CrochetCounter(
+          id: 'general-counter',
+          name: 'Contador geral',
+          stitches: data.stitches,
+          rows: data.rows,
+        ),
+      ];
       await _repository.saveCrochetCounters(counters);
     }
     isLoaded = true;
@@ -49,20 +56,26 @@ class CrochetAppState extends ChangeNotifier {
     notifyListeners();
   }
 
-
   CrochetAppData createBackupSnapshot() => CrochetAppData(
-        stitches: stitches,
-        rows: rows,
-        elapsedSeconds: elapsedSeconds,
-        projects: List.unmodifiable(projects),
-        recipes: List.unmodifiable(recipes),
-        counters: List.unmodifiable(counters),
-        sessions: List.unmodifiable(sessions),
-      );
+    stitches: stitches,
+    rows: rows,
+    elapsedSeconds: elapsedSeconds,
+    projects: List.unmodifiable(projects),
+    recipes: List.unmodifiable(recipes),
+    counters: List.unmodifiable(counters),
+    sessions: List.unmodifiable(sessions),
+  );
 
-  Future<void> restoreBackup(CrochetAppData incoming, {required bool merge}) async {
+  Future<void> restoreBackup(
+    CrochetAppData incoming, {
+    required bool merge,
+  }) async {
     final current = createBackupSnapshot();
-    List<T> combine<T>(List<T> existing, List<T> restored, String Function(T) id) {
+    List<T> combine<T>(
+      List<T> existing,
+      List<T> restored,
+      String Function(T) id,
+    ) {
       if (!merge) return List<T>.from(restored);
       final byId = <String, T>{for (final item in existing) id(item): item};
       for (final item in restored) {
@@ -105,9 +118,10 @@ class CrochetAppState extends ChangeNotifier {
   }
 
   CrochetCounter get generalCounter => counters.firstWhere(
-        (counter) => counter.projectId == null,
-        orElse: () => const CrochetCounter(id: 'general-counter', name: 'Contador geral'),
-      );
+    (counter) => counter.projectId == null,
+    orElse: () =>
+        const CrochetCounter(id: 'general-counter', name: 'Contador geral'),
+  );
 
   Future<void> _persistCounterChanges() async {
     await _repository.saveCrochetCounters(counters);
@@ -130,7 +144,10 @@ class CrochetAppState extends ChangeNotifier {
   }
 
   Future<void> updateCounter(CrochetCounter counter) async {
-    counters = [for (final item in counters) if (item.id == counter.id) counter else item];
+    counters = [
+      for (final item in counters)
+        if (item.id == counter.id) counter else item,
+    ];
     await _persistCounterChanges();
   }
 
@@ -143,7 +160,11 @@ class CrochetAppState extends ChangeNotifier {
     await _persistCounterChanges();
   }
 
-  Future<void> adjustCounter(String id, {int stitchesDelta = 0, int rowsDelta = 0}) async {
+  Future<void> adjustCounter(
+    String id, {
+    int stitchesDelta = 0,
+    int rowsDelta = 0,
+  }) async {
     final index = counters.indexWhere((item) => item.id == id);
     if (index < 0) {
       return;
@@ -154,10 +175,11 @@ class CrochetAppState extends ChangeNotifier {
     if (history.length > 50) {
       history.removeAt(0);
     }
-    counters = [...counters]..[index] = current.copyWith(
-      stitches: (current.stitches + stitchesDelta).clamp(0, 999999).toInt(),
-      rows: (current.rows + rowsDelta).clamp(0, 999999).toInt(),
-    );
+    counters = [...counters]
+      ..[index] = current.copyWith(
+        stitches: (current.stitches + stitchesDelta).clamp(0, 999999).toInt(),
+        rows: (current.rows + rowsDelta).clamp(0, 999999).toInt(),
+      );
     await _persistCounterChanges();
   }
 
@@ -187,7 +209,11 @@ class CrochetAppState extends ChangeNotifier {
   }
 
   Future<void> changeCounters({int stitchesDelta = 0, int rowsDelta = 0}) =>
-      adjustCounter(generalCounter.id, stitchesDelta: stitchesDelta, rowsDelta: rowsDelta);
+      adjustCounter(
+        generalCounter.id,
+        stitchesDelta: stitchesDelta,
+        rowsDelta: rowsDelta,
+      );
 
   Future<void> resetCounters() => resetCounter(generalCounter.id);
 
@@ -257,20 +283,21 @@ class CrochetAppState extends ChangeNotifier {
     await _repository.saveProjects(projects);
   }
 
-  Future<void> toggleRecipeFavorite(CrochetRecipe recipe) =>
-      saveRecipe(CrochetRecipe(
-        id: recipe.id,
-        title: recipe.title,
-        description: recipe.description,
-        materials: recipe.materials,
-        yarn: recipe.yarn,
-        yarnQuantity: recipe.yarnQuantity,
-        hook: recipe.hook,
-        gauge: recipe.gauge,
-        instructions: recipe.instructions,
-        imagePaths: recipe.imagePaths,
-        isFavorite: !recipe.isFavorite,
-      ));
+  Future<void> toggleRecipeFavorite(CrochetRecipe recipe) => saveRecipe(
+    CrochetRecipe(
+      id: recipe.id,
+      title: recipe.title,
+      description: recipe.description,
+      materials: recipe.materials,
+      yarn: recipe.yarn,
+      yarnQuantity: recipe.yarnQuantity,
+      hook: recipe.hook,
+      gauge: recipe.gauge,
+      instructions: recipe.instructions,
+      imagePaths: recipe.imagePaths,
+      isFavorite: !recipe.isFavorite,
+    ),
+  );
 
   WorkSession? _findActiveSession() {
     for (final session in sessions.reversed) {
@@ -282,19 +309,25 @@ class CrochetAppState extends ChangeNotifier {
   int get currentSessionSeconds =>
       activeSession?.elapsedSecondsAt(DateTime.now()) ?? 0;
 
-  int get totalTrackedSeconds => elapsedSeconds +
-      sessions.fold(0, (total, session) =>
-          total + session.elapsedSecondsAt(DateTime.now()));
+  int get totalTrackedSeconds =>
+      elapsedSeconds +
+      sessions.fold(
+        0,
+        (total, session) => total + session.elapsedSecondsAt(DateTime.now()),
+      );
 
-  int trackedSecondsForProject(String? projectId) =>
-      sessions
-          .where((session) => session.projectId == projectId)
-          .fold(0, (total, session) =>
-              total + session.elapsedSecondsAt(DateTime.now()));
+  int trackedSecondsForProject(String? projectId) => sessions
+      .where((session) => session.projectId == projectId)
+      .fold(
+        0,
+        (total, session) => total + session.elapsedSecondsAt(DateTime.now()),
+      );
 
   Future<void> startSession({String? projectId}) async {
     if (activeSession != null) {
-      throw StateError('Finalize ou retome a sessão atual antes de iniciar outra.');
+      throw StateError(
+        'Finalize ou retome a sessão atual antes de iniciar outra.',
+      );
     }
     final now = DateTime.now();
     final session = WorkSession(
@@ -362,7 +395,12 @@ class CrochetAppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> applyWidgetCounts(String id, String source, int stitches, int rows) async {
+  Future<void> applyWidgetCounts(
+    String id,
+    String source,
+    int stitches,
+    int rows,
+  ) async {
     final index = counters.indexWhere((counter) => counter.id == id);
     if (index < 0) return;
     final counter = counters[index];
@@ -370,13 +408,16 @@ class CrochetAppState extends ChangeNotifier {
     final previousStitches = sameSource ? counter.widgetStitches : 0;
     final previousRows = sameSource ? counter.widgetRows : 0;
     if (stitches <= previousStitches && rows <= previousRows) return;
-    counters = [...counters]..[index] = counter.copyWith(
-      stitches: (counter.stitches + stitches - previousStitches).clamp(0, 999999).toInt(),
-      rows: (counter.rows + rows - previousRows).clamp(0, 999999).toInt(),
-      widgetSource: source,
-      widgetStitches: stitches,
-      widgetRows: rows,
-    );
+    counters = [...counters]
+      ..[index] = counter.copyWith(
+        stitches: (counter.stitches + stitches - previousStitches)
+            .clamp(0, 999999)
+            .toInt(),
+        rows: (counter.rows + rows - previousRows).clamp(0, 999999).toInt(),
+        widgetSource: source,
+        widgetStitches: stitches,
+        widgetRows: rows,
+      );
     _counterUndo.remove(id);
     await _persistCounterChanges();
   }

@@ -34,16 +34,23 @@ void main() {
     final state = CrochetAppState(repository);
     addTearDown(state.dispose);
     await state.load();
-    await state.addCounter(const CrochetCounter(
-      id: 'counter', name: 'Bolsa', projectId: 'project', stitches: 20,
-    ));
+    await state.addCounter(
+      const CrochetCounter(
+        id: 'counter',
+        name: 'Bolsa',
+        projectId: 'project',
+        stitches: 20,
+      ),
+    );
     await state.applyWidgetCounts('counter', 'device', 4, 2);
     final restarted = CrochetAppState(repository);
     addTearDown(restarted.dispose);
     await restarted.load();
     await restarted.applyWidgetCounts('counter', 'device', 4, 2);
     await restarted.applyWidgetCounts('counter', 'device', 5, 3);
-    final result = restarted.counters.firstWhere((item) => item.id == 'counter');
+    final result = restarted.counters.firstWhere(
+      (item) => item.id == 'counter',
+    );
     expect(result.stitches, 25);
     expect(result.rows, 3);
     expect(result.projectId, 'project');
@@ -61,15 +68,31 @@ void main() {
       );
 
       final paused = running.pause(start.add(const Duration(seconds: 35)));
-      expect(paused.elapsedSecondsAt(start.add(const Duration(minutes: 1))), 35);
+      expect(
+        paused.elapsedSecondsAt(start.add(const Duration(minutes: 1))),
+        35,
+      );
       expect(paused.isPaused, isTrue);
 
       final resumed = paused.resume(start.add(const Duration(minutes: 2)));
-      expect(resumed.elapsedSecondsAt(start.add(const Duration(minutes: 2, seconds: 10))), 45);
+      expect(
+        resumed.elapsedSecondsAt(
+          start.add(const Duration(minutes: 2, seconds: 10)),
+        ),
+        45,
+      );
 
-      final finished = resumed.finish(start.add(const Duration(minutes: 2, seconds: 20)));
-      expect(finished.elapsedSecondsAt(start.add(const Duration(minutes: 5))), 55);
-      expect(finished.endedAt, start.add(const Duration(minutes: 2, seconds: 20)));
+      final finished = resumed.finish(
+        start.add(const Duration(minutes: 2, seconds: 20)),
+      );
+      expect(
+        finished.elapsedSecondsAt(start.add(const Duration(minutes: 5))),
+        55,
+      );
+      expect(
+        finished.endedAt,
+        start.add(const Duration(minutes: 2, seconds: 20)),
+      );
       expect(finished.isRunning, isFalse);
     });
 
@@ -90,7 +113,10 @@ void main() {
       expect(resumed.alertTime, resumedAt.add(const Duration(seconds: 75)));
       final updated = resumed.withMaximumMinutes(1);
       expect(updated.alertTime, resumedAt.add(const Duration(seconds: 15)));
-      expect(WorkSession.fromJson(updated.toJson()).alertTime, updated.alertTime);
+      expect(
+        WorkSession.fromJson(updated.toJson()).alertTime,
+        updated.alertTime,
+      );
       expect(updated.withMaximumMinutes(null).alertTime, isNull);
       expect(updated.finish(resumedAt).alertTime, isNull);
     });
@@ -177,23 +203,36 @@ void main() {
     expect(state.sessions.single.endedAt, isNotNull);
   });
 
-  test('aggregates tracked time by project and includes legacy total', () async {
-    SharedPreferences.setMockInitialValues({});
-    final repository = LocalCrochetRepository();
-    final now = DateTime.utc(2026, 12, 8, 10);
-    await repository.saveElapsedSeconds(10);
-    await repository.saveSessions([
-      WorkSession(id: 'a', projectId: 'p1', startedAt: now, durationSeconds: 90),
-      WorkSession(id: 'b', projectId: 'p2', startedAt: now, durationSeconds: 30),
-    ]);
+  test(
+    'aggregates tracked time by project and includes legacy total',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final repository = LocalCrochetRepository();
+      final now = DateTime.utc(2026, 12, 8, 10);
+      await repository.saveElapsedSeconds(10);
+      await repository.saveSessions([
+        WorkSession(
+          id: 'a',
+          projectId: 'p1',
+          startedAt: now,
+          durationSeconds: 90,
+        ),
+        WorkSession(
+          id: 'b',
+          projectId: 'p2',
+          startedAt: now,
+          durationSeconds: 30,
+        ),
+      ]);
 
-    final state = CrochetAppState(repository);
-    await state.load();
-    expect(state.trackedSecondsForProject('p1'), 90);
-    expect(state.trackedSecondsForProject('p2'), 30);
-    expect(state.totalTrackedSeconds, 130);
-    state.dispose();
-  });
+      final state = CrochetAppState(repository);
+      await state.load();
+      expect(state.trackedSecondsForProject('p1'), 90);
+      expect(state.trackedSecondsForProject('p2'), 30);
+      expect(state.totalTrackedSeconds, 130);
+      state.dispose();
+    },
+  );
 
   group('session persistence', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -229,7 +268,10 @@ void main() {
       expect(loaded.sessions[1].isPaused, isTrue);
       expect(loaded.sessions[1].durationSeconds, 90);
       expect(loaded.sessions[2].endedAt, finished.endedAt);
-      expect(loaded.sessions[2].elapsedSecondsAt(now.add(const Duration(hours: 1))), 120);
+      expect(
+        loaded.sessions[2].elapsedSecondsAt(now.add(const Duration(hours: 1))),
+        120,
+      );
     });
   });
 }

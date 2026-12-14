@@ -22,21 +22,21 @@ class CrochetBackup {
   int get imageCount => images.length;
 
   Map<String, Object?> toJson() => {
-        'format': crochetBackupFormat,
-        'version': crochetBackupVersion,
-        'createdAt': createdAt.toUtc().toIso8601String(),
-        'data': {
-          'stitches': data.stitches,
-          'rows': data.rows,
-          'elapsedSeconds': data.elapsedSeconds,
-          'projects': data.projects.map((item) => item.toJson()).toList(),
-          'recipes': data.recipes.map((item) => item.toJson()).toList(),
-          'counters': data.counters.map((item) => item.toJson()).toList(),
-          'sessions': data.sessions.map((item) => item.toJson()).toList(),
-        },
-        'preferences': preferences,
-        'images': images.map((path, bytes) => MapEntry(path, base64Encode(bytes))),
-      };
+    'format': crochetBackupFormat,
+    'version': crochetBackupVersion,
+    'createdAt': createdAt.toUtc().toIso8601String(),
+    'data': {
+      'stitches': data.stitches,
+      'rows': data.rows,
+      'elapsedSeconds': data.elapsedSeconds,
+      'projects': data.projects.map((item) => item.toJson()).toList(),
+      'recipes': data.recipes.map((item) => item.toJson()).toList(),
+      'counters': data.counters.map((item) => item.toJson()).toList(),
+      'sessions': data.sessions.map((item) => item.toJson()).toList(),
+    },
+    'preferences': preferences,
+    'images': images.map((path, bytes) => MapEntry(path, base64Encode(bytes))),
+  };
 
   String encode() => const JsonEncoder.withIndent('  ').convert(toJson());
 
@@ -47,7 +47,9 @@ class CrochetBackup {
     final decoded = jsonDecode(source);
     if (decoded is! Map<String, dynamic> ||
         decoded['format'] != crochetBackupFormat) {
-      throw const FormatException('Este arquivo não é um backup do Miau Crochê.');
+      throw const FormatException(
+        'Este arquivo não é um backup do Miau Crochê.',
+      );
     }
     final version = decoded['version'];
     if (version != crochetBackupVersion) {
@@ -90,7 +92,8 @@ class CrochetBackup {
       throw const FormatException('As preferências do backup são inválidas.');
     }
     return CrochetBackup(
-      createdAt: DateTime.tryParse(decoded['createdAt'] as String? ?? '') ??
+      createdAt:
+          DateTime.tryParse(decoded['createdAt'] as String? ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       data: CrochetAppData(
         stitches: _readInt(rawData, 'stitches'),
@@ -102,7 +105,8 @@ class CrochetBackup {
         sessions: readList('sessions', WorkSession.fromJson),
       ),
       images: images,
-      preferences: (preferencesRaw as Map<String, dynamic>?)?.cast<String, Object?>() ??
+      preferences:
+          (preferencesRaw as Map<String, dynamic>?)?.cast<String, Object?>() ??
           const {},
     );
   }

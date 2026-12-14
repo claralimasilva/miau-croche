@@ -15,37 +15,50 @@ void main() {
     expect(find.text('Um ponto de cada vez.'), findsOneWidget);
   });
 
-  testWidgets('nome longo do contador cabe antes do botão de adicionar', (tester) async {
+  testWidgets('nome longo do contador cabe antes do botão de adicionar', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 800);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    const name = 'Centro de mesa natalino com acabamento em fio de malha dourado';
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: CounterScreen(
-          counters: const [CrochetCounter(id: 'counter', name: name, projectId: 'project')],
-          selectedCounterId: 'counter',
-          projects: [CrochetProject(id: 'project', name: name, createdAt: DateTime.utc(2026))],
-          timeLabel: '00:00',
-          isRunning: false,
-          hasActiveSession: false,
-          maximumMinutes: null,
-          onSetMaximumMinutes: (_) async {},
-          onFinishTimer: () {},
-          onResetTimer: () {},
-          onSelectCounter: (_) {},
-          onAddCounter: () {},
-          onIncrementStitch: () {},
-          onDecrementStitch: () {},
-          onIncrementRow: () {},
-          onDecrementRow: () {},
-          onUndo: () {},
-          onToggleTimer: () {},
-          onReset: () {},
+    const name =
+        'Centro de mesa natalino com acabamento em fio de malha dourado';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CounterScreen(
+            counters: const [
+              CrochetCounter(id: 'counter', name: name, projectId: 'project'),
+            ],
+            selectedCounterId: 'counter',
+            projects: [
+              CrochetProject(
+                id: 'project',
+                name: name,
+                createdAt: DateTime.utc(2026),
+              ),
+            ],
+            timeLabel: '00:00',
+            isRunning: false,
+            hasActiveSession: false,
+            maximumMinutes: null,
+            onSetMaximumMinutes: (_) async {},
+            onFinishTimer: () {},
+            onResetTimer: () {},
+            onSelectCounter: (_) {},
+            onAddCounter: () {},
+            onIncrementStitch: () {},
+            onDecrementStitch: () {},
+            onIncrementRow: () {},
+            onDecrementRow: () {},
+            onUndo: () {},
+            onToggleTimer: () {},
+            onReset: () {},
+          ),
         ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
 
     final label = find.text(name);

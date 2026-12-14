@@ -34,23 +34,29 @@ void main() {
   test('counters are independent and persist by project', () async {
     final state = CrochetAppState(LocalCrochetRepository());
     await state.load();
-    await state.saveProject(CrochetProject(
-      id: 'project-a',
-      name: 'Bolsa',
-      createdAt: DateTime.utc(2026, 12, 8),
-    ));
-    await state.addCounter(const CrochetCounter(
-      id: 'bag-body',
-      name: 'Corpo da bolsa',
-      projectId: 'project-a',
-      targetStitches: 80,
-      targetRows: 20,
-    ));
-    await state.addCounter(const CrochetCounter(
-      id: 'bag-handle',
-      name: 'Alça',
-      projectId: 'project-a',
-    ));
+    await state.saveProject(
+      CrochetProject(
+        id: 'project-a',
+        name: 'Bolsa',
+        createdAt: DateTime.utc(2026, 12, 8),
+      ),
+    );
+    await state.addCounter(
+      const CrochetCounter(
+        id: 'bag-body',
+        name: 'Corpo da bolsa',
+        projectId: 'project-a',
+        targetStitches: 80,
+        targetRows: 20,
+      ),
+    );
+    await state.addCounter(
+      const CrochetCounter(
+        id: 'bag-handle',
+        name: 'Alça',
+        projectId: 'project-a',
+      ),
+    );
 
     await state.adjustCounter('bag-body', stitchesDelta: 12, rowsDelta: 3);
     await state.adjustCounter('bag-handle', stitchesDelta: 5);
@@ -61,33 +67,42 @@ void main() {
 
     final restored = await LocalCrochetRepository().load();
     expect(restored.counters, hasLength(3));
-    expect(restored.counters.firstWhere((c) => c.id == 'bag-body').targetStitches, 80);
-    expect(restored.counters.firstWhere((c) => c.id == 'bag-body').projectId, 'project-a');
+    expect(
+      restored.counters.firstWhere((c) => c.id == 'bag-body').targetStitches,
+      80,
+    );
+    expect(
+      restored.counters.firstWhere((c) => c.id == 'bag-body').projectId,
+      'project-a',
+    );
     state.dispose();
   });
 
-  test('counter decrements never go below zero and undo restores previous state', () async {
-    final state = CrochetAppState(LocalCrochetRepository());
-    await state.load();
-    final id = state.counters.first.id;
+  test(
+    'counter decrements never go below zero and undo restores previous state',
+    () async {
+      final state = CrochetAppState(LocalCrochetRepository());
+      await state.load();
+      final id = state.counters.first.id;
 
-    await state.adjustCounter(id, stitchesDelta: -1, rowsDelta: -1);
-    expect(state.counters.first.stitches, 0);
-    expect(state.counters.first.rows, 0);
+      await state.adjustCounter(id, stitchesDelta: -1, rowsDelta: -1);
+      expect(state.counters.first.stitches, 0);
+      expect(state.counters.first.rows, 0);
 
-    await state.adjustCounter(id, stitchesDelta: 4);
-    await state.adjustCounter(id, rowsDelta: 2);
-    expect(state.counters.first.stitches, 4);
-    expect(state.counters.first.rows, 2);
+      await state.adjustCounter(id, stitchesDelta: 4);
+      await state.adjustCounter(id, rowsDelta: 2);
+      expect(state.counters.first.stitches, 4);
+      expect(state.counters.first.rows, 2);
 
-    await state.undoCounter(id);
-    expect(state.counters.first.stitches, 4);
-    expect(state.counters.first.rows, 0);
-    await state.undoCounter(id);
-    expect(state.counters.first.stitches, 0);
-    expect(state.counters.first.rows, 0);
-    state.dispose();
-  });
+      await state.undoCounter(id);
+      expect(state.counters.first.stitches, 4);
+      expect(state.counters.first.rows, 0);
+      await state.undoCounter(id);
+      expect(state.counters.first.stitches, 0);
+      expect(state.counters.first.rows, 0);
+      state.dispose();
+    },
+  );
 
   test('reset is undoable and counters reject empty names', () async {
     final state = CrochetAppState(LocalCrochetRepository());

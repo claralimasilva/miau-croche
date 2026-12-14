@@ -6,6 +6,7 @@ import 'backup_service.dart';
 const cloudUrl = 'https://gpdlrimrskohvgcanuod.supabase.co';
 const cloudKey = 'sb_publishable_s_rss8MaInl5RhnhbaltRQ_ey0oqBMM';
 const cloudApp = 'miau-croche';
+
 class CloudFailure implements Exception {
   const CloudFailure(this.message);
   final String message;
@@ -202,4 +203,3 @@ class MiauCloud {
     }
   }
 }
-

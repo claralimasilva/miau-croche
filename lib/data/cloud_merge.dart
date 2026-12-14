@@ -10,6 +10,7 @@ Object? _canonical(Object? value) {
   if (value is List) return value.map(_canonical).toList();
   return value;
 }
+
 bool sameCloudValue(Object? a, Object? b) =>
     jsonEncode(_canonical(a)) == jsonEncode(_canonical(b));
 
@@ -19,8 +20,13 @@ class CrochetCloudMerge {
   final Map<String, dynamic>? base;
   final conflicts = <String>[];
 
-  Object? _choose(String path, Object? l, Object? r, Object? b,
-      Set<String> remoteChoices) {
+  Object? _choose(
+    String path,
+    Object? l,
+    Object? r,
+    Object? b,
+    Set<String> remoteChoices,
+  ) {
     if (sameCloudValue(l, r)) return l;
     if (base != null && sameCloudValue(l, b)) return r;
     if (base != null && sameCloudValue(r, b)) return l;
@@ -46,14 +52,31 @@ class CrochetCloudMerge {
         final localRow = a[id], remoteRow = z[id], baseRow = old[id];
         final Object? value;
         if ((group == 'projects' || group == 'recipes') &&
-            localRow is Map && remoteRow is Map && baseRow is Map) {
+            localRow is Map &&
+            remoteRow is Map &&
+            baseRow is Map) {
           value = {
-            for (final field in {...localRow.keys, ...remoteRow.keys, ...baseRow.keys})
-              field: _choose('$group/$id/$field', localRow[field],
-                  remoteRow[field], baseRow[field], remoteChoices),
+            for (final field in {
+              ...localRow.keys,
+              ...remoteRow.keys,
+              ...baseRow.keys,
+            })
+              field: _choose(
+                '$group/$id/$field',
+                localRow[field],
+                remoteRow[field],
+                baseRow[field],
+                remoteChoices,
+              ),
           };
         } else {
-          value = _choose('$group/$id', localRow, remoteRow, baseRow, remoteChoices);
+          value = _choose(
+            '$group/$id',
+            localRow,
+            remoteRow,
+            baseRow,
+            remoteChoices,
+          );
         }
         if (value != null) records.add(value);
       }
@@ -65,8 +88,13 @@ class CrochetCloudMerge {
     return {
       ...local,
       'data': result,
-      'preferences': _choose('preferences', local['preferences'],
-          remote['preferences'], base?['preferences'], remoteChoices),
+      'preferences': _choose(
+        'preferences',
+        local['preferences'],
+        remote['preferences'],
+        base?['preferences'],
+        remoteChoices,
+      ),
     };
   }
 }
