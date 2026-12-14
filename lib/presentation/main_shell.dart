@@ -19,6 +19,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../data/crochet_repository.dart';
 import '../data/backup_service.dart';
+import '../data/automatic_cloud_backup.dart';
 import '../domain/models.dart';
 import 'app_state.dart';
 import 'screens/counter_screen.dart';
@@ -38,6 +39,17 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   late final CrochetAppState _state;
   int _tab = 0;
+  Timer? _cloudDebounce;
+  bool _settingsOpen = false;
+  bool _foreground = true;
+  bool get _canAutoSync => mounted && _foreground && !_settingsOpen && _state.isLoaded;
+  void _scheduleCloudBackup() {
+    _cloudDebounce?.cancel();
+    if (!_canAutoSync || _state.activeSession != null) return;
+    _cloudDebounce = Timer(const Duration(seconds: 5), () {
+      unawaited(automaticCloudBackup(_state, _syncWidgetCounts, () => _canAutoSync));
+    });
+  }
   Future<void> _widgetSync = Future.value();
   String? _selectedCounterId;
   final _projectWidget = ProjectWidget();
@@ -67,6 +79,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     await _state.load();
     await _syncWidgetCounts();
     if (!mounted) return;
+    _scheduleCloudBackup();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _consumeWidgetLaunch();
@@ -76,8 +89,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _state.isLoaded) {
-      unawaited(_syncWidgetCounts());
+    _foreground = state == AppLifecycleState.resumed;
+    if (_foreground && _state.isLoaded) {
+      unawaited(_syncWidgetCounts().then((_) => _scheduleCloudBackup()));
+    } else {
+      _cloudDebounce?.cancel();
     }
   }
 
@@ -433,13 +449,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   void _refresh() {
     if (mounted) {
       setState(() {});
-      if (_state.isLoaded) _updateProjectWidget();
+      if (_state.isLoaded) { _updateProjectWidget(); _scheduleCloudBackup(); }
     }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _cloudDebounce?.cancel();
     _projectWidget.dispose();
     _state
       ..removeListener(_refresh)
@@ -625,13 +642,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Future<void> _openSettings() async {
-    await Navigator.of(context).push(
+    if (cloudOperationBusy) return;
+    _settingsOpen = true;
+    _cloudDebounce?.cancel();
+    try { await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => AppSettingsScreen(
           cloudPanel: CloudPanel(state: _state, readWidgets: _syncWidgetCounts),
         ),
       ),
-    );
+    ); } finally { _settingsOpen = false; if (mounted) _scheduleCloudBackup(); }
   }
 
   Future<void> _manageBackup() async {
