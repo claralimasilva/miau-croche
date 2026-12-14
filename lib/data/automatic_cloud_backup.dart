@@ -19,9 +19,16 @@ Future<Map<String, dynamic>> cloudSnapshot(CrochetAppState state) async {
   if (data.sessions.any((s) => s.endedAt == null)) {
     throw const CloudFailure('Finalize o cronômetro antes de sincronizar.');
   }
-  return encodeCloudAttachments(withoutWidgetCheckpoints(Map<String, dynamic>.from(
-    CrochetBackup(data: data, createdAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true)).toJson(),
-  )));
+  return encodeCloudAttachments(
+    withoutWidgetCheckpoints(
+      Map<String, dynamic>.from(
+        CrochetBackup(
+          data: data,
+          createdAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+        ).toJson(),
+      ),
+    ),
+  );
 }
 
 /// Automatic mode only uploads changes that can be merged without touching
@@ -49,7 +56,9 @@ Future<void> automaticCloudBackup(
     if (prefs.getBool(cloudAutoKey(user)) != true) return;
     final raw = prefs.getString(cloudBaseKey(user));
     if (raw == null) return;
-    final base = withoutWidgetCheckpoints(jsonDecode(raw) as Map<String, dynamic>);
+    final base = withoutWidgetCheckpoints(
+      jsonDecode(raw) as Map<String, dynamic>,
+    );
     await readWidgets();
     if (!isAvailable()) return;
     final local = await cloudSnapshot(state);
@@ -61,7 +70,11 @@ Future<void> automaticCloudBackup(
       );
       return;
     }
-    final plan = CrochetCloudMerge(local, withoutWidgetCheckpoints(remote.payload), base: base);
+    final plan = CrochetCloudMerge(
+      local,
+      withoutWidgetCheckpoints(remote.payload),
+      base: base,
+    );
     final merged = plan.resolve();
     if (plan.conflicts.isNotEmpty ||
         !sameCloudValue(merged['data'], local['data']) ||
@@ -74,8 +87,9 @@ Future<void> automaticCloudBackup(
       return;
     }
     await readWidgets();
-    if (!isAvailable() || !sameCloudValue(local, await cloudSnapshot(state)))
+    if (!isAvailable() || !sameCloudValue(local, await cloudSnapshot(state))) {
       return;
+    }
     validateCloudAttachments(merged);
     if (!sameCloudValue(remote.payload, merged)) {
       await cloud.upload(merged, expectedRevision: remote.revision);

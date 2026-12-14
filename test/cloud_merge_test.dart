@@ -99,7 +99,10 @@ void main() {
       {'id': 'a', 'stitches': 8, 'widgetSource': 'tablet', 'widgetStitches': 6},
     ]);
     final clean = withoutWidgetCheckpoints(remote);
-    expect(clean['data']['counters'].single.containsKey('widgetSource'), isFalse);
+    expect(
+      clean['data']['counters'].single.containsKey('widgetSource'),
+      isFalse,
+    );
     final restored = withLocalWidgetCheckpoints(remote, local);
     expect(restored['data']['counters'].single['stitches'], 8);
     expect(restored['data']['counters'].single['widgetSource'], 'phone');
