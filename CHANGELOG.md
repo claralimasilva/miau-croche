@@ -1,3 +1,8 @@
+# Em desenvolvimento — Conta Miau
+
+- Nova seção opcional Conta e backup para guardar e reconciliar dados sem somar contadores em conflito.
+- Versão experimental: anexos, cronômetros ativos e backup automático ainda não são suportados na nuvem.
+
 # Histórico de alterações do Miau Crochê
 
 ## 1.0.13
