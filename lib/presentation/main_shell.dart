@@ -42,14 +42,18 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   Timer? _cloudDebounce;
   bool _settingsOpen = false;
   bool _foreground = true;
-  bool get _canAutoSync => mounted && _foreground && !_settingsOpen && _state.isLoaded;
+  bool get _canAutoSync =>
+      mounted && _foreground && !_settingsOpen && _state.isLoaded;
   void _scheduleCloudBackup() {
     _cloudDebounce?.cancel();
     if (!_canAutoSync || _state.activeSession != null) return;
     _cloudDebounce = Timer(const Duration(seconds: 5), () {
-      unawaited(automaticCloudBackup(_state, _syncWidgetCounts, () => _canAutoSync));
+      unawaited(
+        automaticCloudBackup(_state, _syncWidgetCounts, () => _canAutoSync),
+      );
     });
   }
+
   Future<void> _widgetSync = Future.value();
   String? _selectedCounterId;
   final _projectWidget = ProjectWidget();
@@ -449,7 +453,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   void _refresh() {
     if (mounted) {
       setState(() {});
-      if (_state.isLoaded) { _updateProjectWidget(); _scheduleCloudBackup(); }
+      if (_state.isLoaded) {
+        _updateProjectWidget();
+        _scheduleCloudBackup();
+      }
     }
   }
 
@@ -645,13 +652,21 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (cloudOperationBusy) return;
     _settingsOpen = true;
     _cloudDebounce?.cancel();
-    try { await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => AppSettingsScreen(
-          cloudPanel: CloudPanel(state: _state, readWidgets: _syncWidgetCounts),
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => AppSettingsScreen(
+            cloudPanel: CloudPanel(
+              state: _state,
+              readWidgets: _syncWidgetCounts,
+            ),
+          ),
         ),
-      ),
-    ); } finally { _settingsOpen = false; if (mounted) _scheduleCloudBackup(); }
+      );
+    } finally {
+      _settingsOpen = false;
+      if (mounted) _scheduleCloudBackup();
+    }
   }
 
   Future<void> _manageBackup() async {

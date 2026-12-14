@@ -24,16 +24,22 @@ class _CloudPanelState extends State<CloudPanel> {
   Future<void> readOptions() async {
     final prefs = await SharedPreferences.getInstance();
     final user = cloud.userId;
-    if (mounted) setState(() {
-      automatic = user != null && prefs.getBool(cloudAutoKey(user)) == true;
-      status = prefs.getString(cloudStatusKey) ?? '';
-    });
+    if (mounted) {
+      setState(() {
+        automatic = user != null && prefs.getBool(cloudAutoKey(user)) == true;
+        status = prefs.getString(cloudStatusKey) ?? '';
+      });
+    }
   }
+
   String status = '';
   @override
   void initState() {
     super.initState();
-    run(() async { await cloud.readSession(); await readOptions(); });
+    run(() async {
+      await cloud.readSession();
+      await readOptions();
+    });
   }
 
   @override
@@ -292,15 +298,19 @@ class _CloudPanelState extends State<CloudPanel> {
         ] else ...[
           SwitchListTile(
             title: const Text('Backup automático'),
-            subtitle: const Text('Após alterações e ao abrir o app. Conflitos exigem confirmação.'),
+            subtitle: const Text(
+              'Após alterações e ao abrir o app. Conflitos exigem confirmação.',
+            ),
             value: automatic,
-            onChanged: busy ? null : (value) => run(() async {
-              final prefs = await SharedPreferences.getInstance();
-              final user = cloud.userId;
-              if (user == null) return;
-              await prefs.setBool(cloudAutoKey(user), value);
-              if (mounted) setState(() => automatic = value);
-            }),
+            onChanged: busy
+                ? null
+                : (value) => run(() async {
+                    final prefs = await SharedPreferences.getInstance();
+                    final user = cloud.userId;
+                    if (user == null) return;
+                    await prefs.setBool(cloudAutoKey(user), value);
+                    if (mounted) setState(() => automatic = value);
+                  }),
           ),
           ListTile(
             title: const Text('Sincronizar e restaurar'),

@@ -22,10 +22,12 @@ Map<String, dynamic> cloudSnapshot(CrochetAppState state) {
       data.recipes.any((r) => r.imagePaths.isNotEmpty)) {
     throw const CloudFailure('Anexos ainda não são compatíveis com a nuvem.');
   }
-  return Map<String, dynamic>.from(CrochetBackup(
-    data: data,
-    createdAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
-  ).toJson());
+  return Map<String, dynamic>.from(
+    CrochetBackup(
+      data: data,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+    ).toJson(),
+  );
 }
 
 /// Automatic mode only uploads changes that can be merged without touching
@@ -35,8 +37,12 @@ Future<void> automaticCloudBackup(
   Future<void> Function() readWidgets,
   bool Function() isAvailable,
 ) async {
-  if (cloudOperationBusy || !isAvailable() || !state.isLoaded ||
-      state.activeSession != null) return;
+  if (cloudOperationBusy ||
+      !isAvailable() ||
+      !state.isLoaded ||
+      state.activeSession != null) {
+    return;
+  }
   cloudOperationBusy = true;
   final client = http.Client();
   SharedPreferences? prefs;
@@ -55,7 +61,10 @@ Future<void> automaticCloudBackup(
     final local = cloudSnapshot(state);
     final remote = await cloud.fetch();
     if (remote == null) {
-      await prefs.setString(cloudStatusKey, 'Backup removido. Sincronize manualmente para recriar.');
+      await prefs.setString(
+        cloudStatusKey,
+        'Backup removido. Sincronize manualmente para recriar.',
+      );
       return;
     }
     final plan = CrochetCloudMerge(local, remote.payload, base: base);
@@ -63,7 +72,10 @@ Future<void> automaticCloudBackup(
     if (plan.conflicts.isNotEmpty ||
         !sameCloudValue(merged['data'], local['data']) ||
         !sameCloudValue(merged['preferences'], local['preferences'])) {
-      await prefs.setString(cloudStatusKey, 'Há alterações na nuvem. Abra Conta e backup para resolver.');
+      await prefs.setString(
+        cloudStatusKey,
+        'Há alterações na nuvem. Abra Conta e backup para resolver.',
+      );
       return;
     }
     await readWidgets();
@@ -77,7 +89,10 @@ Future<void> automaticCloudBackup(
     }
   } catch (_) {
     if (prefs != null) {
-      await prefs.setString(cloudStatusKey, 'Backup pendente. Confira Conta e backup.');
+      await prefs.setString(
+        cloudStatusKey,
+        'Backup pendente. Confira Conta e backup.',
+      );
     }
   } finally {
     client.close();
