@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'screens/app_settings_screen.dart';
+import 'screens/cloud_panel.dart';
 import '../services/app_notifications.dart';
 import '../services/app_updater.dart';
 import '../services/project_widget.dart';
@@ -524,7 +525,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   Future<void> _openSettings() async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => const AppSettingsScreen(),
+      builder: (_) => AppSettingsScreen(cloudPanel: CloudPanel(state: _state, readWidgets: _syncWidgetCounts)),
     ));
   }
 
