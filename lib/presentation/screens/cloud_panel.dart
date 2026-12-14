@@ -145,7 +145,8 @@ class _CloudPanelState extends State<CloudPanel> {
   }
 
   Future<void> verifyEmail(String email) async {
-    while (mounted) {
+    while (true) {
+      if (!mounted) return;
       String token = '';
       final choice = await showDialog<String>(
         context: context,
@@ -174,7 +175,7 @@ class _CloudPanelState extends State<CloudPanel> {
           ],
         ),
       );
-      if (choice == null) return;
+      if (!mounted || choice == null) return;
       if (choice == 'resend') {
         await cloud.resendConfirmation(email);
         if (!mounted) return;
