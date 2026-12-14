@@ -91,7 +91,7 @@ class _CloudPanelState extends State<CloudPanel> {
     final remote = await cloud.fetch();
     if (!mounted) return;
     if (remote == null && base != null) {
-      throw const CloudFailure('Backup removido na nuvem. Saia da conta ou redefina a sincronização antes de enviar novamente.');
+      if (!await confirm('Backup removido na nuvem', 'Deseja criar uma nova cópia a partir dos dados deste aparelho?')) return;
     }
     var result = local;
     if (remote != null) {
@@ -125,7 +125,9 @@ class _CloudPanelState extends State<CloudPanel> {
     if (!sameCloudValue(local, snapshot())) {
       throw const CloudFailure('Os dados mudaram. Tente novamente.');
     }
-    await cloud.upload(result, expectedRevision: remote?.revision);
+    if (remote == null || !sameCloudValue(remote.payload, result)) {
+      await cloud.upload(result, expectedRevision: remote?.revision);
+    }
     await widget.readWidgets();
     if (!sameCloudValue(local, snapshot())) {
       throw const CloudFailure('Os dados locais mudaram. Sincronize novamente.');
@@ -138,6 +140,11 @@ class _CloudPanelState extends State<CloudPanel> {
     if (!await confirm('Excluir backup do Miau Crochê?', 'Os dados locais e dos outros aplicativos serão mantidos.')) return;
     final remote = await cloud.fetch();
     if (remote != null) await cloud.delete(remote.revision);
+    final prefs = await SharedPreferences.getInstance();
+    final user = cloud.userId;
+    if (user != null) {
+      await prefs.setBool('miau_croche.cloud.auto.$user', false);
+    }
     if (mounted) setState(() => status = 'Backup removido.');
   }
   Future<void> removeAccount() async {
