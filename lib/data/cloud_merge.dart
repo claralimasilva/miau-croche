@@ -66,7 +66,8 @@ class CrochetCloudMerge {
           if (localWasDeleted && remoteWasDeleted) {
             value = null;
           } else if (baseDeleted.contains(path) &&
-              !localWasDeleted && !remoteWasDeleted) {
+              !localWasDeleted &&
+              !remoteWasDeleted) {
             // A previously deleted record can be explicitly restored by a peer.
             value = _choose(path, localRow, remoteRow, baseRow, remoteChoices);
           } else if (baseRow != null) {
@@ -129,8 +130,11 @@ class CrochetCloudMerge {
     result['stitches'] = general?['stitches'] ?? 0;
     result['rows'] = general?['rows'] ?? 0;
     result['elapsedSeconds'] = _choose(
-      'elapsedSeconds', l['elapsedSeconds'], r['elapsedSeconds'],
-      b['elapsedSeconds'], remoteChoices,
+      'elapsedSeconds',
+      l['elapsedSeconds'],
+      r['elapsedSeconds'],
+      b['elapsedSeconds'],
+      remoteChoices,
     );
     final files = <String, dynamic>{
       ...Map<String, dynamic>.from(remote['images'] as Map? ?? {}),
@@ -201,6 +205,8 @@ Map<String, dynamic> withLocalWidgetCheckpoints(
 void validateCloudCounters(Map<String, dynamic> payload) {
   final counters = (payload['data'] as Map)['counters'];
   if (counters is! List || counters.isEmpty) {
-    throw const CloudFailure('A sincronização deixaria o app sem contadores. Mantenha pelo menos um contador e tente novamente.');
+    throw const CloudFailure(
+      'A sincronização deixaria o app sem contadores. Mantenha pelo menos um contador e tente novamente.',
+    );
   }
 }

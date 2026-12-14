@@ -135,12 +135,18 @@ void main() {
     expect(state.sessions, isEmpty);
     state.dispose();
   });
-  test('restore rejects empty counters without altering the current state', () async {
-    final state = CrochetAppState(LocalCrochetRepository());
-    await state.load();
-    final id = state.counters.single.id;
-    await expectLater(state.restoreBackup(const CrochetAppData(), merge: false), throwsStateError);
-    expect(state.counters.single.id, id);
-    state.dispose();
-  });
+  test(
+    'restore rejects empty counters without altering the current state',
+    () async {
+      final state = CrochetAppState(LocalCrochetRepository());
+      await state.load();
+      final id = state.counters.single.id;
+      await expectLater(
+        state.restoreBackup(const CrochetAppData(), merge: false),
+        throwsStateError,
+      );
+      expect(state.counters.single.id, id);
+      state.dispose();
+    },
+  );
 }

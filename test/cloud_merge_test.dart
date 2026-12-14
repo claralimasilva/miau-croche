@@ -112,32 +112,47 @@ void main() {
   test('opposite deletions cannot upload an empty counter list', () {
     final a = {'id': 'a'};
     final b = {'id': 'b'};
-    final merged = CrochetCloudMerge(snapshot([a]), snapshot([b]), base: snapshot([a,b])).resolve();
+    final merged = CrochetCloudMerge(
+      snapshot([a]),
+      snapshot([b]),
+      base: snapshot([a, b]),
+    ).resolve();
     expect(merged['data']['counters'], isEmpty);
     expect(() => validateCloudCounters(merged), throwsA(isA<CloudFailure>()));
     expect(() => validateCloudCounters(snapshot([a])), returnsNormally);
   });
 
-  test('remote tombstone conflicts with a local edit and either choice works', () {
-    final original = snapshot([{'id': 'a', 'stitches': 10}]);
-    final local = snapshot([{'id': 'a', 'stitches': 12}]);
-    final remote = snapshot([])..['deleted'] = ['counters/a'];
-    final merge = CrochetCloudMerge(local, remote, base: original);
-    final kept = merge.resolve();
-    expect(merge.conflicts, ['counters/a']);
-    expect(kept['data']['counters'].single['stitches'], 12);
-    expect(kept['deleted'], isNot(contains('counters/a')));
-    final removed = merge.resolve(remoteChoices: {'counters/a'});
-    expect(removed['data']['counters'], isEmpty);
-    expect(removed['deleted'], contains('counters/a'));
-    final unchanged = CrochetCloudMerge(original, remote, base: original);
-    expect(unchanged.resolve()['data']['counters'], isEmpty);
-    expect(unchanged.conflicts, isEmpty);
-  });
+  test(
+    'remote tombstone conflicts with a local edit and either choice works',
+    () {
+      final original = snapshot([
+        {'id': 'a', 'stitches': 10},
+      ]);
+      final local = snapshot([
+        {'id': 'a', 'stitches': 12},
+      ]);
+      final remote = snapshot([])..['deleted'] = ['counters/a'];
+      final merge = CrochetCloudMerge(local, remote, base: original);
+      final kept = merge.resolve();
+      expect(merge.conflicts, ['counters/a']);
+      expect(kept['data']['counters'].single['stitches'], 12);
+      expect(kept['deleted'], isNot(contains('counters/a')));
+      final removed = merge.resolve(remoteChoices: {'counters/a'});
+      expect(removed['data']['counters'], isEmpty);
+      expect(removed['deleted'], contains('counters/a'));
+      final unchanged = CrochetCloudMerge(original, remote, base: original);
+      expect(unchanged.resolve()['data']['counters'], isEmpty);
+      expect(unchanged.conflicts, isEmpty);
+    },
+  );
 
   test('local tombstone conflicts with a remote edit', () {
-    final original = snapshot([{'id': 'a', 'stitches': 10}]);
-    final remote = snapshot([{'id': 'a', 'stitches': 15}]);
+    final original = snapshot([
+      {'id': 'a', 'stitches': 10},
+    ]);
+    final remote = snapshot([
+      {'id': 'a', 'stitches': 15},
+    ]);
     final local = snapshot([])..['deleted'] = ['counters/a'];
     final merge = CrochetCloudMerge(local, remote, base: original);
     final kept = merge.resolve(remoteChoices: {'counters/a'});
@@ -148,12 +163,19 @@ void main() {
 
   test('mirrored totals come from the chosen general counter', () {
     Map<String, dynamic> general(int stitches, int rows) {
-      final value = snapshot([{'id': 'general', 'stitches': stitches, 'rows': rows}]);
+      final value = snapshot([
+        {'id': 'general', 'stitches': stitches, 'rows': rows},
+      ]);
       value['data']['stitches'] = stitches;
       value['data']['rows'] = rows;
       return value;
     }
-    final merge = CrochetCloudMerge(general(12,2), general(10,3), base: general(10,2));
+
+    final merge = CrochetCloudMerge(
+      general(12, 2),
+      general(10, 3),
+      base: general(10, 2),
+    );
     final result = merge.resolve(remoteChoices: {'counters/general'});
     expect(merge.conflicts, ['counters/general']);
     expect(result['data']['stitches'], 10);

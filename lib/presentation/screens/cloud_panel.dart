@@ -15,22 +15,29 @@ import '../app_state.dart';
 
 /// Keep the settings route locked even if its scrollable content is rebuilt.
 class CloudNavigationGuard extends StatelessWidget {
-  const CloudNavigationGuard({super.key, required this.busy, required this.child});
+  const CloudNavigationGuard({
+    super.key,
+    required this.busy,
+    required this.child,
+  });
   final ValueListenable<bool> busy;
   final Widget child;
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<bool>(
     valueListenable: busy,
     child: child,
-    builder: (context, locked, child) => PopScope(
-      canPop: !locked,
-      child: child!,
-    ),
+    builder: (context, locked, child) =>
+        PopScope(canPop: !locked, child: child!),
   );
 }
 
 class CloudPanel extends StatefulWidget {
-  const CloudPanel({super.key, required this.state, required this.readWidgets, this.onBusyChanged});
+  const CloudPanel({
+    super.key,
+    required this.state,
+    required this.readWidgets,
+    this.onBusyChanged,
+  });
   final CrochetAppState state;
   final Future<void> Function() readWidgets;
   final ValueChanged<bool>? onBusyChanged;

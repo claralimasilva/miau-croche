@@ -5,16 +5,33 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:miau_croche/presentation/screens/cloud_panel.dart';
 
 void main() {
-  testWidgets('settings cannot be popped until cloud operation completes', (tester) async {
+  testWidgets('settings cannot be popped until cloud operation completes', (
+    tester,
+  ) async {
     final busy = ValueNotifier<bool>(false);
-    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) => Scaffold(
-      body: TextButton(onPressed: () {
-        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CloudNavigationGuard(
-          busy: busy,
-          child: Scaffold(appBar: AppBar(title: const Text('Configurações'))),
-        )));
-      }, child: const Text('Abrir')),
-    ))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => CloudNavigationGuard(
+                      busy: busy,
+                      child: Scaffold(
+                        appBar: AppBar(title: const Text('Configurações')),
+                      ),
+                    ),
+                  ),
+                );
+              },
+              child: const Text('Abrir'),
+            ),
+          ),
+        ),
+      ),
+    );
     await tester.tap(find.text('Abrir'));
     await tester.pumpAndSettle();
     busy.value = true;
