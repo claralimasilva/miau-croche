@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/backup_service.dart';
 import '../../data/automatic_cloud_backup.dart';
 import '../../data/cloud_merge.dart';
+import '../../data/cloud_attachments.dart';
 import '../../data/miau_cloud.dart';
 import '../app_state.dart';
 
@@ -138,11 +139,11 @@ class _CloudPanelState extends State<CloudPanel> {
     if (cloud.userId != null) await readOptions();
   }
 
-  Map<String, dynamic> snapshot() => cloudSnapshot(widget.state);
+  Future<Map<String, dynamic>> snapshot() => cloudSnapshot(widget.state);
 
   Future<void> sync() async {
     await widget.readWidgets();
-    final local = snapshot();
+    final local = await snapshot();
     final prefs = await SharedPreferences.getInstance();
     final key = 'miau_croche.cloud.base.${cloud.userId}';
     final raw = prefs.getString(key);
@@ -160,16 +161,10 @@ class _CloudPanelState extends State<CloudPanel> {
     var result = local;
     if (remote != null) {
       final decoded = CrochetBackup.decode(jsonEncode(remote.payload));
-      if (decoded.images.isNotEmpty ||
-          decoded.data.sessions.any((s) => s.endedAt == null) ||
-          decoded.data.projects.any(
-            (p) => p.imagePaths.isNotEmpty || p.pdfPath != null,
-          ) ||
-          decoded.data.recipes.any((r) => r.imagePaths.isNotEmpty)) {
-        throw const CloudFailure(
-          'Backup remoto contém uma sessão ativa ou anexos não compatíveis.',
-        );
+      if (decoded.data.sessions.any((s) => s.endedAt == null)) {
+        throw const CloudFailure('Backup remoto contém uma sessão ativa.');
       }
+      validateCloudAttachments(remote.payload);
       final plan = CrochetCloudMerge(local, remote.payload, base: base);
       result = plan.resolve();
       final choices = <String>{};
@@ -201,7 +196,7 @@ class _CloudPanelState extends State<CloudPanel> {
       }
       result = plan.resolve(remoteChoices: choices);
     }
-    final backup = CrochetBackup.decode(jsonEncode(result));
+    validateCloudAttachments(result);
     if (!mounted) return;
     if (!await confirm(
       'Sincronizar dados?',
@@ -210,17 +205,22 @@ class _CloudPanelState extends State<CloudPanel> {
       return;
     }
     await widget.readWidgets();
-    if (!sameCloudValue(local, snapshot())) {
+    if (!sameCloudValue(local, await snapshot())) {
       throw const CloudFailure('Os dados mudaram. Tente novamente.');
     }
     if (remote == null || !sameCloudValue(remote.payload, result)) {
       await cloud.upload(result, expectedRevision: remote?.revision);
     }
     await widget.readWidgets();
-    if (!sameCloudValue(local, snapshot())) {
+    if (!sameCloudValue(local, await snapshot())) {
       throw const CloudFailure(
         'Os dados locais mudaram. Sincronize novamente.',
       );
+    }
+    final backup = await restoreCloudAttachments(result);
+    await widget.readWidgets();
+    if (!sameCloudValue(local, await snapshot())) {
+      throw const CloudFailure('Os dados locais mudaram. Sincronize novamente.');
     }
     await widget.state.restoreBackup(backup.data, merge: false);
     await prefs.setString(key, jsonEncode(result));

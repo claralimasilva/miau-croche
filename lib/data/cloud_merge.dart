@@ -95,8 +95,21 @@ class CrochetCloudMerge {
     for (final key in ['stitches', 'rows', 'elapsedSeconds']) {
       result[key] = _choose(key, l[key], r[key], b[key], remoteChoices);
     }
+    final files = <String, dynamic>{
+      ...Map<String, dynamic>.from(remote['images'] as Map? ?? {}),
+      ...Map<String, dynamic>.from(local['images'] as Map? ?? {}),
+    };
+    final referenced = <String>{};
+    for (final group in ['projects', 'recipes']) {
+      for (final value in result[group] as List) {
+        final row = value as Map;
+        referenced.addAll((row['imagePaths'] as List? ?? []).whereType<String>());
+        if (row['pdfPath'] is String) referenced.add(row['pdfPath'] as String);
+      }
+    }
     return {
       ...local,
+      'images': {for (final key in referenced) if (files.containsKey(key)) key: files[key]},
       'data': result,
       'deleted': deleted.toList()..sort(),
       'preferences': _choose(

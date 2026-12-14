@@ -79,4 +79,13 @@ void main() {
     expect(result['data']['counters'], isEmpty);
     expect(result['deleted'], contains('counters/a'));
   });
+  test('attachments follow merged records and unused bytes are removed', () {
+    final local = snapshot([]);
+    local['data']['projects'] = [
+      {'id': 'p', 'imagePaths': ['miau-attachment:a.jpg']},
+    ];
+    local['images'] = {'miau-attachment:a.jpg': 'YQ==', 'unused': 'Yg=='};
+    final merged = CrochetCloudMerge(local, snapshot([])).resolve();
+    expect(merged['images'], {'miau-attachment:a.jpg': 'YQ=='});
+  });
 }

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../presentation/app_state.dart';
 import 'backup_service.dart';
+import 'cloud_attachments.dart';
 import 'cloud_merge.dart';
 import 'miau_cloud.dart';
 
@@ -13,21 +14,14 @@ const cloudStatusKey = 'miau_croche.cloud.status';
 String cloudAutoKey(String user) => 'miau_croche.cloud.auto.$user';
 String cloudBaseKey(String user) => 'miau_croche.cloud.base.$user';
 
-Map<String, dynamic> cloudSnapshot(CrochetAppState state) {
+Future<Map<String, dynamic>> cloudSnapshot(CrochetAppState state) async {
   final data = state.createBackupSnapshot();
   if (data.sessions.any((s) => s.endedAt == null)) {
     throw const CloudFailure('Finalize o cronômetro antes de sincronizar.');
   }
-  if (data.projects.any((p) => p.imagePaths.isNotEmpty || p.pdfPath != null) ||
-      data.recipes.any((r) => r.imagePaths.isNotEmpty)) {
-    throw const CloudFailure('Anexos ainda não são compatíveis com a nuvem.');
-  }
-  return Map<String, dynamic>.from(
-    CrochetBackup(
-      data: data,
-      createdAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
-    ).toJson(),
-  );
+  return encodeCloudAttachments(Map<String, dynamic>.from(
+    CrochetBackup(data: data, createdAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true)).toJson(),
+  ));
 }
 
 /// Automatic mode only uploads changes that can be merged without touching
@@ -58,7 +52,7 @@ Future<void> automaticCloudBackup(
     final base = jsonDecode(raw) as Map<String, dynamic>;
     await readWidgets();
     if (!isAvailable()) return;
-    final local = cloudSnapshot(state);
+    final local = await cloudSnapshot(state);
     final remote = await cloud.fetch();
     if (remote == null) {
       await prefs.setString(
@@ -71,6 +65,7 @@ Future<void> automaticCloudBackup(
     final merged = plan.resolve();
     if (plan.conflicts.isNotEmpty ||
         !sameCloudValue(merged['data'], local['data']) ||
+        !sameCloudValue(merged['images'], local['images']) ||
         !sameCloudValue(merged['preferences'], local['preferences'])) {
       await prefs.setString(
         cloudStatusKey,
@@ -79,11 +74,12 @@ Future<void> automaticCloudBackup(
       return;
     }
     await readWidgets();
-    if (!isAvailable() || !sameCloudValue(local, cloudSnapshot(state))) return;
+    if (!isAvailable() || !sameCloudValue(local, await cloudSnapshot(state))) return;
+    validateCloudAttachments(merged);
     if (!sameCloudValue(remote.payload, merged)) {
       await cloud.upload(merged, expectedRevision: remote.revision);
     }
-    if (isAvailable() && sameCloudValue(local, cloudSnapshot(state))) {
+    if (isAvailable() && sameCloudValue(local, await cloudSnapshot(state))) {
       await prefs.setString(cloudBaseKey(user), jsonEncode(merged));
       await prefs.setString(cloudStatusKey, 'Backup automático atualizado.');
     }
