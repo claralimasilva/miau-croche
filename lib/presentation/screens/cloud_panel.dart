@@ -3,6 +3,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/backup_service.dart';
 import '../../data/automatic_cloud_backup.dart';
@@ -373,7 +374,7 @@ class _CloudPanelState extends State<CloudPanel> {
             ListTile(
               dense: true,
               title: const Text('Última sincronização neste aparelho'),
-              subtitle: Text(MaterialLocalizations.of(context).formatShortDate(DateTime.fromMillisecondsSinceEpoch(lastSync!))),
+              subtitle: Text(DateFormat('dd/MM/yyyy HH:mm').format(DateTime.fromMillisecondsSinceEpoch(lastSync!))),
             ),
           ListTile(
             title: const Text('Sincronizar e restaurar'),

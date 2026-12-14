@@ -13,6 +13,8 @@ void main() {
     await tester.pumpWidget(const MiauCrocheApp());
     await tester.pumpAndSettle();
     expect(find.text('Um ponto de cada vez.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 
   testWidgets('nome longo do contador cabe antes do botão de adicionar', (
@@ -100,5 +102,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(Theme.of(tester.element(homeHeading)).brightness, Brightness.dark);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 }
