@@ -42,8 +42,9 @@ Future<void> _remap(
 }
 
 Future<Map<String, dynamic>> encodeCloudAttachments(
-  Map<String, dynamic> payload,
-) async {
+  Map<String, dynamic> payload, {
+  Directory? documents,
+}) async {
   final files = <String, String>{};
   var total = 0;
   await _remap(payload, (path) async {
@@ -51,6 +52,16 @@ Future<Map<String, dynamic>> encodeCloudAttachments(
     final file = File(path);
     if (!await file.exists()) {
       throw const CloudFailure('Um anexo local não foi encontrado.');
+    }
+    final root = documents ?? await getApplicationDocumentsDirectory();
+    final rootPath = await root.resolveSymbolicLinks();
+    final resolved = await file.resolveSymbolicLinks();
+    final relative = p.relative(resolved, from: rootPath);
+    final managed = p.isWithin(p.join(rootPath, 'miau_croche', 'images'), resolved) ||
+        p.isWithin(p.join(rootPath, 'miau_croche', 'cloud'), resolved) ||
+        (p.dirname(relative) == '.' && RegExp(r'^receita-[0-9]+\.pdf$').hasMatch(relative));
+    if (!managed) {
+      throw const CloudFailure('Anexo externo ao app. Adicione-o novamente pela galeria ou seletor de PDF.');
     }
     if (await file.length() > cloudPayloadLimit) {
       throw const CloudFailure('Anexo muito grande para o backup na nuvem.');

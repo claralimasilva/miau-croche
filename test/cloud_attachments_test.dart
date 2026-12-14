@@ -11,8 +11,9 @@ void main() {
   test('same file is deduplicated and portable', () async {
     final dir = await Directory.systemTemp.createTemp('miau-cloud-test');
     try {
-      final file = await File('${dir.path}/photo.jpg').writeAsBytes([1, 2, 3]);
-      final value = await encodeCloudAttachments(payload([file.path, file.path]));
+      final images = await Directory('${dir.path}/miau_croche/images').create(recursive: true);
+      final file = await File('${images.path}/photo.jpg').writeAsBytes([1, 2, 3]);
+      final value = await encodeCloudAttachments(payload([file.path, file.path]), documents: dir);
       final paths = value['data']['projects'].single['imagePaths'] as List;
       expect(paths.first, startsWith('miau-attachment:'));
       expect(paths.first, paths.last);

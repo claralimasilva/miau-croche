@@ -39,10 +39,16 @@ class _CloudPanelState extends State<CloudPanel> {
   @override
   void initState() {
     super.initState();
-    run(() async {
+    loadSession();
+  }
+
+  Future<void> loadSession() async {
+    try {
       await cloud.readSession();
       await readOptions();
-    });
+    } catch (_) {
+      if (mounted) setState(() => status = 'Não foi possível ler a sessão.');
+    }
   }
 
   @override
@@ -52,13 +58,18 @@ class _CloudPanelState extends State<CloudPanel> {
   }
 
   Future<void> run(Future<void> Function() action) async {
-    if (busy || cloudOperationBusy) return;
+    if (busy) return;
+    if (cloudOperationBusy) {
+      setState(() => status = 'Backup em andamento. Tente novamente.');
+      return;
+    }
     cloudOperationBusy = true;
     setState(() {
       busy = true;
       status = '';
     });
     try {
+      await cloud.readSession();
       await action();
     } on CloudFailure catch (e) {
       if (mounted) setState(() => status = e.message);
