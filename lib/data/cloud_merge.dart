@@ -1,0 +1,61 @@
+import 'dart:convert';
+
+/// Three-way merge of backup records. Null denotes an absent record.
+/// Conflicting edits require an explicit choice; counters are never added.
+Object? _canonical(Object? value) {
+  if (value is Map) {
+    final keys = value.keys.cast<String>().toList()..sort();
+    return {for (final key in keys) key: _canonical(value[key])};
+  }
+  if (value is List) return value.map(_canonical).toList();
+  return value;
+}
+bool sameCloudValue(Object? a, Object? b) =>
+    jsonEncode(_canonical(a)) == jsonEncode(_canonical(b));
+
+class CrochetCloudMerge {
+  CrochetCloudMerge(this.local, this.remote, {this.base});
+  final Map<String, dynamic> local, remote;
+  final Map<String, dynamic>? base;
+  final conflicts = <String>[];
+
+  Object? _choose(String path, Object? l, Object? r, Object? b,
+      Set<String> remoteChoices) {
+    if (sameCloudValue(l, r)) return l;
+    if (base != null && sameCloudValue(l, b)) return r;
+    if (base != null && sameCloudValue(r, b)) return l;
+    if (base == null && (l == null || r == null)) return l ?? r;
+    conflicts.add(path);
+    return remoteChoices.contains(path) ? r : l;
+  }
+
+  Map<String, dynamic> resolve({Set<String> remoteChoices = const {}}) {
+    conflicts.clear();
+    final l = local['data'] as Map;
+    final r = remote['data'] as Map;
+    final b = base?['data'] as Map? ?? {};
+    final result = <String, dynamic>{};
+    for (final group in ['projects', 'recipes', 'counters', 'sessions']) {
+      Map<String, dynamic> rows(Map source) => {
+        for (final row in (source[group] as List? ?? []))
+          (row as Map)['id'] as String: row,
+      };
+      final a = rows(l), z = rows(r), old = rows(b);
+      final records = <Object?>[];
+      for (final id in {...a.keys, ...z.keys, ...old.keys}) {
+        final value = _choose('$group/$id', a[id], z[id], old[id], remoteChoices);
+        if (value != null) records.add(value);
+      }
+      result[group] = records;
+    }
+    for (final key in ['stitches', 'rows', 'elapsedSeconds']) {
+      result[key] = _choose(key, l[key], r[key], b[key], remoteChoices);
+    }
+    return {
+      ...local,
+      'data': result,
+      'preferences': _choose('preferences', local['preferences'],
+          remote['preferences'], base?['preferences'], remoteChoices),
+    };
+  }
+}
