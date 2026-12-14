@@ -1,0 +1,30 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:miau_croche/data/cloud_merge.dart';
+
+Map<String, dynamic> snapshot(List<Map<String, dynamic>> counters) => {
+  'data': {'projects': [], 'recipes': [], 'sessions': [], 'counters': counters,
+    'stitches': 0, 'rows': 0, 'elapsedSeconds': 0},
+  'preferences': <String, dynamic>{},
+};
+void main() {
+  test('concurrent counter changes require choice and are not summed', () {
+    final merge = CrochetCloudMerge(snapshot([{'id':'a','stitches':12}]),
+        snapshot([{'id':'a','stitches':15}]),
+        base: snapshot([{'id':'a','stitches':10}]));
+    final result = merge.resolve(remoteChoices: {'counters/a'});
+    expect(merge.conflicts, ['counters/a']);
+    expect(result['data']['counters'].single['stitches'], 15);
+  });
+  test('remote deletion survives an unchanged local copy', () {
+    final original = snapshot([{'id':'a','stitches':10}]);
+    final merge = CrochetCloudMerge(original, snapshot([]), base: original);
+    expect(merge.resolve()['data']['counters'], isEmpty);
+    expect(merge.conflicts, isEmpty);
+  });
+  test('independent records merge without duplicate ids', () {
+    final merge = CrochetCloudMerge(snapshot([{'id':'a'}]), snapshot([{'id':'b'}]),
+        base: snapshot([]));
+    expect(merge.resolve()['data']['counters'], hasLength(2));
+    expect(merge.conflicts, isEmpty);
+  });
+}
