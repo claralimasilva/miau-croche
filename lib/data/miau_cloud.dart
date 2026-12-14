@@ -58,9 +58,27 @@ class MiauCloud {
         )
         .timeout(const Duration(seconds: 20));
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw const CloudFailure(
-        'Não foi possível autenticar. Confira os dados ou a conexão.',
-      );
+      String? code;
+      try {
+        final data = jsonDecode(response.body);
+        if (data is Map) {
+          code = (data['error_code'] ?? data['code'])?.toString();
+        }
+      } on FormatException {
+        // A proxy may return non-JSON errors.
+      }
+      throw CloudFailure(switch (code) {
+        'email_not_confirmed' => 'Confirme seu e-mail antes de entrar.',
+        'invalid_credentials' => 'E-mail ou senha incorretos.',
+        'otp_expired' => 'Código inválido ou expirado. Solicite outro.',
+        'over_email_send_rate_limit' ||
+        'over_request_rate_limit' => 'Aguarde antes de tentar novamente.',
+        'weak_password' => 'Escolha uma senha mais forte.',
+        _ =>
+          response.statusCode == 429
+              ? 'Muitas tentativas. Aguarde e tente novamente.'
+              : 'Não foi possível autenticar. Tente novamente.',
+      });
     }
     return jsonDecode(response.body) as Map<String, dynamic>;
   }
@@ -78,6 +96,14 @@ class MiauCloud {
     await _save(data);
     return true;
   }
+
+  Future<void> resendConfirmation(String email) async {
+    await _auth('resend', {'email': email, 'type': 'signup'});
+  }
+
+  Future<void> confirmEmail(String email, String token) async => _save(
+    await _auth('verify', {'email': email, 'token': token, 'type': 'email'}),
+  );
 
   Future<void> signOut() async {
     await secure.delete(key: sessionKey);
