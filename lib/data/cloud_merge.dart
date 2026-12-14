@@ -43,7 +43,18 @@ class CrochetCloudMerge {
       final a = rows(l), z = rows(r), old = rows(b);
       final records = <Object?>[];
       for (final id in {...a.keys, ...z.keys, ...old.keys}) {
-        final value = _choose('$group/$id', a[id], z[id], old[id], remoteChoices);
+        final localRow = a[id], remoteRow = z[id], baseRow = old[id];
+        final Object? value;
+        if ((group == 'projects' || group == 'recipes') &&
+            localRow is Map && remoteRow is Map && baseRow is Map) {
+          value = {
+            for (final field in {...localRow.keys, ...remoteRow.keys, ...baseRow.keys})
+              field: _choose('$group/$id/$field', localRow[field],
+                  remoteRow[field], baseRow[field], remoteChoices),
+          };
+        } else {
+          value = _choose('$group/$id', localRow, remoteRow, baseRow, remoteChoices);
+        }
         if (value != null) records.add(value);
       }
       result[group] = records;
