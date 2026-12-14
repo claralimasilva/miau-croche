@@ -81,13 +81,15 @@ Future<void> automaticCloudBackup(
       cloudInterval(prefs, user),
       prefs.getInt(cloudLastKey(user)),
       now,
-    ))
+    )) {
       return;
+    }
     final lastAttempt = prefs.getInt(cloudAttemptKey(user));
     if (lastAttempt != null &&
         now.millisecondsSinceEpoch - lastAttempt <
-            const Duration(hours: 1).inMilliseconds)
+            const Duration(hours: 1).inMilliseconds) {
       return;
+    }
     final raw = prefs.getString(cloudBaseKey(user));
     if (raw == null) return;
     await prefs.setInt(cloudAttemptKey(user), now.millisecondsSinceEpoch);

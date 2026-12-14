@@ -281,11 +281,12 @@ class _CloudPanelState extends State<CloudPanel> {
       await prefs.setInt(cloudIntervalKey(user), 0);
       await prefs.remove(cloudLastKey(user));
       await prefs.remove(cloudAttemptKey(user));
-      if (mounted)
+      if (mounted) {
         setState(() {
           interval = 0;
           lastSync = null;
         });
+      }
     }
     if (mounted) setState(() => status = 'Backup removido.');
   }
