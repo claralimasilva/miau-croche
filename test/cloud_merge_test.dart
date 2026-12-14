@@ -70,4 +70,11 @@ void main() {
     expect(result['data']['projects'].single['name'], 'Novo nome');
     expect(result['data']['projects'].single['description'], 'Nova');
   });
+  test('persistent deletion prevents stale device from recreating record', () {
+    final stale = snapshot([{'id': 'a', 'stitches': 10}]);
+    final remote = snapshot([])..['deleted'] = ['counters/a'];
+    final result = CrochetCloudMerge(stale, remote).resolve();
+    expect(result['data']['counters'], isEmpty);
+    expect(result['deleted'], contains('counters/a'));
+  });
 }
