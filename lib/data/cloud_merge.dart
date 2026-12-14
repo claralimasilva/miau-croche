@@ -127,3 +127,35 @@ class CrochetCloudMerge {
     };
   }
 }
+
+const widgetCheckpointFields = ['widgetSource', 'widgetStitches', 'widgetRows'];
+
+Map<String, dynamic> withoutWidgetCheckpoints(Map<String, dynamic> payload) {
+  final copy = jsonDecode(jsonEncode(payload)) as Map<String, dynamic>;
+  for (final counter in (copy['data'] as Map)['counters'] as List) {
+    for (final field in widgetCheckpointFields) {
+      (counter as Map).remove(field);
+    }
+  }
+  return copy;
+}
+
+Map<String, dynamic> withLocalWidgetCheckpoints(
+  Map<String, dynamic> payload,
+  Map<String, dynamic> local,
+) {
+  final copy = withoutWidgetCheckpoints(payload);
+  final checkpoints = <String, Map>{
+    for (final value in (local['data'] as Map)['counters'] as List)
+      (value as Map)['id'] as String: value,
+  };
+  for (final value in (copy['data'] as Map)['counters'] as List) {
+    final row = value as Map;
+    final previous = checkpoints[row['id']];
+    if (previous == null) continue;
+    for (final field in widgetCheckpointFields) {
+      if (previous.containsKey(field)) row[field] = previous[field];
+    }
+  }
+  return copy;
+}

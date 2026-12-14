@@ -147,7 +147,7 @@ class _CloudPanelState extends State<CloudPanel> {
     final prefs = await SharedPreferences.getInstance();
     final key = 'miau_croche.cloud.base.${cloud.userId}';
     final raw = prefs.getString(key);
-    final base = raw == null ? null : jsonDecode(raw) as Map<String, dynamic>;
+    final base = raw == null ? null : withoutWidgetCheckpoints(jsonDecode(raw) as Map<String, dynamic>);
     final remote = await cloud.fetch();
     if (!mounted) return;
     if (remote == null && base != null) {
@@ -165,7 +165,7 @@ class _CloudPanelState extends State<CloudPanel> {
         throw const CloudFailure('Backup remoto contém uma sessão ativa.');
       }
       validateCloudAttachments(remote.payload);
-      final plan = CrochetCloudMerge(local, remote.payload, base: base);
+      final plan = CrochetCloudMerge(local, withoutWidgetCheckpoints(remote.payload), base: base);
       result = plan.resolve();
       final choices = <String>{};
       for (final conflict in List<String>.of(plan.conflicts)) {
@@ -217,7 +217,7 @@ class _CloudPanelState extends State<CloudPanel> {
         'Os dados locais mudaram. Sincronize novamente.',
       );
     }
-    final backup = await restoreCloudAttachments(result);
+    final backup = await restoreCloudAttachments(withLocalWidgetCheckpoints(result, Map<String, dynamic>.from(CrochetBackup(data: widget.state.createBackupSnapshot(), createdAt: DateTime.now()).toJson())));
     await widget.readWidgets();
     if (!sameCloudValue(local, await snapshot())) {
       throw const CloudFailure(

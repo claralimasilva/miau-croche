@@ -1,7 +1,9 @@
 # Em desenvolvimento — Conta Miau
 
 - Nova seção opcional Conta e backup para guardar e reconciliar dados sem somar contadores em conflito.
-- Versão experimental: anexos, cronômetros ativos e backup automático ainda não são suportados na nuvem.
+- Backup manual e automático de registros e anexos pequenos (até 4 MB no JSON total), com verificação de integridade.
+- Cronômetros ativos adiam a sincronização; conflitos e restauração permanecem manuais.
+- Checkpoints dos widgets permanecem locais para evitar somar incrementos de outro dispositivo.
 
 # Histórico de alterações do Miau Crochê
 
