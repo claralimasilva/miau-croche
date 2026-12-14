@@ -127,6 +127,7 @@ Future<void> automaticCloudBackup(
     if (!isAvailable() || !sameCloudValue(local, await cloudSnapshot(state))) {
       return;
     }
+    validateCloudCounters(merged);
     validateCloudAttachments(merged);
     if (!sameCloudValue(remote.payload, merged)) {
       await cloud.upload(merged, expectedRevision: remote.revision);

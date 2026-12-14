@@ -101,7 +101,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
-    if (_foreground && _state.isLoaded) {
+    if (_foreground && _state.isLoaded && !_settingsOpen) {
       unawaited(_syncWidgetCounts().then((_) => _scheduleCloudBackup()));
     } else {
       _cloudDebounce?.cancel();
@@ -146,7 +146,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   void _consumeWidgetLaunch() {
     final launch = _pendingWidgetLaunch;
-    if (!mounted || launch == null) return;
+    if (!mounted || launch == null || _settingsOpen) return;
     _pendingWidgetLaunch = null;
     final project = _findProject(launch.projectId);
     final counter = _state.counters
@@ -657,21 +657,36 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   Future<void> _openSettings() async {
     if (cloudOperationBusy) return;
     _settingsOpen = true;
+    final routeBusy = ValueNotifier<bool>(false);
     _cloudDebounce?.cancel();
     try {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => AppSettingsScreen(
-            cloudPanel: CloudPanel(
-              state: _state,
-              readWidgets: _syncWidgetCounts,
+          builder: (_) => CloudNavigationGuard(
+            busy: routeBusy,
+            child: AppSettingsScreen(
+              cloudPanel: CloudPanel(
+                state: _state,
+                readWidgets: _syncWidgetCounts,
+                onBusyChanged: (value) {
+                  if (_settingsOpen) routeBusy.value = value;
+                },
+              ),
             ),
           ),
         ),
       );
     } finally {
       _settingsOpen = false;
-      if (mounted) _scheduleCloudBackup();
+      // The route may still be animating out; its guard owns no pending I/O
+      // once navigation is allowed.
+      if (mounted) {
+        await _syncWidgetCounts();
+        if (mounted) {
+          _consumeWidgetLaunch();
+          _scheduleCloudBackup();
+        }
+      }
     }
   }
 

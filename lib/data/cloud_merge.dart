@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'miau_cloud.dart';
+
 /// Three-way merge of backup records. Null denotes an absent record.
 /// Conflicting edits require an explicit choice; counters are never added.
 Object? _canonical(Object? value) {
@@ -41,10 +43,12 @@ class CrochetCloudMerge {
     final r = remote['data'] as Map;
     final b = base?['data'] as Map? ?? {};
     final result = <String, dynamic>{};
-    final deleted = <String>{
-      for (final source in [local, remote, base])
-        ...((source?['deleted'] as List?) ?? []).whereType<String>(),
-    };
+    Set<String> tombstones(Map<String, dynamic>? source) =>
+        ((source?['deleted'] as List?) ?? []).whereType<String>().toSet();
+    final localDeleted = tombstones(local);
+    final remoteDeleted = tombstones(remote);
+    final baseDeleted = tombstones(base);
+    final deleted = <String>{...localDeleted, ...remoteDeleted, ...baseDeleted};
     for (final group in ['projects', 'recipes', 'counters', 'sessions']) {
       Map<String, dynamic> rows(Map source) => {
         for (final row in (source[group] as List? ?? []))
@@ -54,10 +58,31 @@ class CrochetCloudMerge {
       final records = <Object?>[];
       for (final id in {...a.keys, ...z.keys, ...old.keys}) {
         final path = '$group/$id';
-        if (deleted.contains(path)) continue;
         final localRow = a[id], remoteRow = z[id], baseRow = old[id];
         final Object? value;
-        if ((group == 'projects' || group == 'recipes') &&
+        if (deleted.contains(path)) {
+          final localWasDeleted = localDeleted.contains(path);
+          final remoteWasDeleted = remoteDeleted.contains(path);
+          if (localWasDeleted && remoteWasDeleted) {
+            value = null;
+          } else if (baseDeleted.contains(path) &&
+              !localWasDeleted && !remoteWasDeleted) {
+            // A previously deleted record can be explicitly restored by a peer.
+            value = _choose(path, localRow, remoteRow, baseRow, remoteChoices);
+          } else if (baseRow != null) {
+            // With a known ancestor, a concurrent edit must not be lost.
+            value = _choose(
+              path,
+              localWasDeleted ? null : localRow,
+              remoteWasDeleted ? null : remoteRow,
+              baseRow,
+              remoteChoices,
+            );
+          } else {
+            // Without a common record, a tombstone protects against stale copies.
+            value = null;
+          }
+        } else if ((group == 'projects' || group == 'recipes') &&
             localRow is Map &&
             remoteRow is Map &&
             baseRow is Map) {
@@ -86,15 +111,27 @@ class CrochetCloudMerge {
         }
         if (value != null) {
           records.add(value);
+          deleted.remove(path);
         } else if (baseRow != null) {
           deleted.add(path);
         }
       }
       result[group] = records;
     }
-    for (final key in ['stitches', 'rows', 'elapsedSeconds']) {
-      result[key] = _choose(key, l[key], r[key], b[key], remoteChoices);
+    Map? general;
+    for (final value in result['counters'] as List) {
+      final row = value as Map;
+      if (row['projectId'] == null) {
+        general = row;
+        break;
+      }
     }
+    result['stitches'] = general?['stitches'] ?? 0;
+    result['rows'] = general?['rows'] ?? 0;
+    result['elapsedSeconds'] = _choose(
+      'elapsedSeconds', l['elapsedSeconds'], r['elapsedSeconds'],
+      b['elapsedSeconds'], remoteChoices,
+    );
     final files = <String, dynamic>{
       ...Map<String, dynamic>.from(remote['images'] as Map? ?? {}),
       ...Map<String, dynamic>.from(local['images'] as Map? ?? {}),
@@ -158,4 +195,12 @@ Map<String, dynamic> withLocalWidgetCheckpoints(
     }
   }
   return copy;
+}
+
+/// Validate the final choice, not the preliminary conflict-resolution plan.
+void validateCloudCounters(Map<String, dynamic> payload) {
+  final counters = (payload['data'] as Map)['counters'];
+  if (counters is! List || counters.isEmpty) {
+    throw const CloudFailure('A sincronização deixaria o app sem contadores. Mantenha pelo menos um contador e tente novamente.');
+  }
 }

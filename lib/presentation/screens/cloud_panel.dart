@@ -2,6 +2,7 @@
 
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,10 +13,27 @@ import '../../data/cloud_attachments.dart';
 import '../../data/miau_cloud.dart';
 import '../app_state.dart';
 
+/// Keep the settings route locked even if its scrollable content is rebuilt.
+class CloudNavigationGuard extends StatelessWidget {
+  const CloudNavigationGuard({super.key, required this.busy, required this.child});
+  final ValueListenable<bool> busy;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: busy,
+    child: child,
+    builder: (context, locked, child) => PopScope(
+      canPop: !locked,
+      child: child!,
+    ),
+  );
+}
+
 class CloudPanel extends StatefulWidget {
-  const CloudPanel({super.key, required this.state, required this.readWidgets});
+  const CloudPanel({super.key, required this.state, required this.readWidgets, this.onBusyChanged});
   final CrochetAppState state;
   final Future<void> Function() readWidgets;
+  final ValueChanged<bool>? onBusyChanged;
   @override
   State<CloudPanel> createState() => _CloudPanelState();
 }
@@ -67,6 +85,7 @@ class _CloudPanelState extends State<CloudPanel> {
       return;
     }
     cloudOperationBusy = true;
+    widget.onBusyChanged?.call(true);
     setState(() {
       busy = true;
       status = '';
@@ -85,6 +104,7 @@ class _CloudPanelState extends State<CloudPanel> {
       }
     } finally {
       cloudOperationBusy = false;
+      widget.onBusyChanged?.call(false);
       if (mounted) setState(() => busy = false);
     }
   }
@@ -216,6 +236,7 @@ class _CloudPanelState extends State<CloudPanel> {
       }
       result = plan.resolve(remoteChoices: choices);
     }
+    validateCloudCounters(result);
     validateCloudAttachments(result);
     if (!mounted) return;
     if (!await confirm(
@@ -228,6 +249,7 @@ class _CloudPanelState extends State<CloudPanel> {
     if (!sameCloudValue(local, await snapshot())) {
       throw const CloudFailure('Os dados mudaram. Tente novamente.');
     }
+    if (!mounted) return;
     if (remote == null || !sameCloudValue(remote.payload, result)) {
       await cloud.upload(result, expectedRevision: remote?.revision);
     }
@@ -237,6 +259,7 @@ class _CloudPanelState extends State<CloudPanel> {
         'Os dados locais mudaram. Sincronize novamente.',
       );
     }
+    if (!mounted) return;
     final backup = await restoreCloudAttachments(
       withLocalWidgetCheckpoints(
         result,
@@ -254,6 +277,7 @@ class _CloudPanelState extends State<CloudPanel> {
         'Os dados locais mudaram. Sincronize novamente.',
       );
     }
+    if (!mounted) return;
     await widget.state.restoreBackup(backup.data, merge: false);
     await prefs.setString(key, jsonEncode(result));
     final user = cloud.userId;

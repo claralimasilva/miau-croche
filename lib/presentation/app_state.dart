@@ -93,6 +93,9 @@ class CrochetAppState extends ChangeNotifier {
       counters: combine(counters, incoming.counters, (item) => item.id),
       sessions: combine(sessions, incoming.sessions, (item) => item.id),
     );
+    if (restored.counters.isEmpty) {
+      throw StateError('Mantenha pelo menos um contador.');
+    }
     if (restored.sessions.where((item) => item.endedAt == null).length > 1) {
       throw StateError('O backup contém mais de uma sessão ativa.');
     }
