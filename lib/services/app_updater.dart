@@ -86,7 +86,9 @@ class AppUpdater {
     var keepFile = false;
     try {
       final request = http.Request('GET', release.apkUrl);
-      final response = await client.send(request).timeout(const Duration(seconds: 60));
+      final response = await client
+          .send(request)
+          .timeout(const Duration(seconds: 60));
       if (response.statusCode != 200) {
         throw HttpException(
           'Falha ao baixar o APK (HTTP ${response.statusCode}).',
@@ -96,7 +98,9 @@ class AppUpdater {
       var received = 0;
       final sink = apkFile.openWrite();
       try {
-        await for (final chunk in response.stream.timeout(const Duration(seconds: 60))) {
+        await for (final chunk in response.stream.timeout(
+          const Duration(seconds: 60),
+        )) {
           sink.add(chunk);
           received += chunk.length;
           if (total > 0) {

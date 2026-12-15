@@ -11,7 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 const hash = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
 
 String manifest(String tag, {String app = 'miau-croche', String? apkUrl}) {
-  final apk = 'https://github.com/claralimasilva/miau-croche/releases/download/$tag/miau-croche.apk';
+  final apk =
+      'https://github.com/claralimasilva/miau-croche/releases/download/$tag/miau-croche.apk';
   return jsonEncode({
     'schema': 1,
     'app': app,
@@ -31,85 +32,144 @@ void main() {
     now = DateTime.utc(2026, 1, 1);
   });
 
-  test('accepts stable manifests and rejects foreign app, URL and prerelease', () {
-    expect(parseAndroidManifest(manifest('v1.10.0')).version, '1.10.0');
-    expect(() => parseAndroidManifest(manifest('v1.0.0-beta')), throwsFormatException);
-    expect(() => parseAndroidManifest(manifest('v1.0.0', app: 'miau-treino')), throwsFormatException);
-    expect(() => parseAndroidManifest(manifest('v1.0.0', apkUrl: 'https://example.com/a.apk')), throwsFormatException);
-    expect(() => parseAndroidManifest(manifest('v1.0.0').replaceFirst(hash, 'bad')), throwsFormatException);
-  });
-
-  test('selects numeric latest, coalesces requests and persists cache for five minutes', () async {
-    var calls = 0;
-    final client = MockClient((request) async {
-      calls++;
-      return http.Response(
-        manifest(request.url.host.endsWith('github.io') ? 'v1.9.0' : 'v1.10.0'),
-        200,
+  test(
+    'accepts stable manifests and rejects foreign app, URL and prerelease',
+    () {
+      expect(parseAndroidManifest(manifest('v1.10.0')).version, '1.10.0');
+      expect(
+        () => parseAndroidManifest(manifest('v1.0.0-beta')),
+        throwsFormatException,
       );
-    });
-    final source = AndroidManifestSource(client: client, clock: () => now);
-    final pair = await Future.wait([source.latest(), source.latest()]);
-    expect(pair.map((item) => item.version), everyElement('1.10.0'));
-    expect(calls, 2);
-    now = now.add(const Duration(minutes: 4, seconds: 59));
-    expect((await AndroidManifestSource(client: client, clock: () => now).latest()).version, '1.10.0');
-    expect(calls, 2);
-    now = now.add(const Duration(seconds: 1));
-    await source.latest();
-    expect(calls, 4);
-  });
+      expect(
+        () => parseAndroidManifest(manifest('v1.0.0', app: 'miau-treino')),
+        throwsFormatException,
+      );
+      expect(
+        () => parseAndroidManifest(
+          manifest('v1.0.0', apkUrl: 'https://example.com/a.apk'),
+        ),
+        throwsFormatException,
+      );
+      expect(
+        () =>
+            parseAndroidManifest(manifest('v1.0.0').replaceFirst(hash, 'bad')),
+        throwsFormatException,
+      );
+    },
+  );
 
-  test('falls back when Pages fails and reports failure when both fail', () async {
-    final source = AndroidManifestSource(client: MockClient((request) async {
-      if (request.url.host.endsWith('github.io')) {
-        throw const SocketException('offline');
-      }
-      return http.Response(manifest('v1.2.0'), 200);
-    }), clock: () => now);
-    expect((await source.latest()).version, '1.2.0');
-    now = now.add(const Duration(minutes: 5));
-    final offline = AndroidManifestSource(client: MockClient((_) async {
-      throw const SocketException('offline');
-    }), clock: () => now);
-    await expectLater(offline.latest(), throwsA(isA<HttpException>()));
-  });
+  test(
+    'selects numeric latest, coalesces requests and persists cache for five minutes',
+    () async {
+      var calls = 0;
+      final client = MockClient((request) async {
+        calls++;
+        return http.Response(
+          manifest(
+            request.url.host.endsWith('github.io') ? 'v1.9.0' : 'v1.10.0',
+          ),
+          200,
+        );
+      });
+      final source = AndroidManifestSource(client: client, clock: () => now);
+      final pair = await Future.wait([source.latest(), source.latest()]);
+      expect(pair.map((item) => item.version), everyElement('1.10.0'));
+      expect(calls, 2);
+      now = now.add(const Duration(minutes: 4, seconds: 59));
+      expect(
+        (await AndroidManifestSource(
+          client: client,
+          clock: () => now,
+        ).latest()).version,
+        '1.10.0',
+      );
+      expect(calls, 2);
+      now = now.add(const Duration(seconds: 1));
+      await source.latest();
+      expect(calls, 4);
+    },
+  );
 
-  test('persists rate-limit cooldown independently of the other source', () async {
-    var pagesCalls = 0;
-    var assetCalls = 0;
-    final client = MockClient((request) async {
-      if (request.url.host.endsWith('github.io')) {
-        pagesCalls++;
-        return http.Response('', 429, headers: {'retry-after': '900'});
-      }
-      assetCalls++;
-      return http.Response(manifest('v1.2.0'), 200);
-    });
-    await AndroidManifestSource(client: client, clock: () => now).latest();
-    now = now.add(const Duration(minutes: 5));
-    await AndroidManifestSource(client: client, clock: () => now).latest();
-    expect(pagesCalls, 1);
-    expect(assetCalls, 2);
-    now = now.add(const Duration(minutes: 10));
-    await AndroidManifestSource(client: client, clock: () => now).latest();
-    expect(pagesCalls, 2);
-    expect(assetCalls, 3);
-  });
+  test(
+    'falls back when Pages fails and reports failure when both fail',
+    () async {
+      final source = AndroidManifestSource(
+        client: MockClient((request) async {
+          if (request.url.host.endsWith('github.io')) {
+            throw const SocketException('offline');
+          }
+          return http.Response(manifest('v1.2.0'), 200);
+        }),
+        clock: () => now,
+      );
+      expect((await source.latest()).version, '1.2.0');
+      now = now.add(const Duration(minutes: 5));
+      final offline = AndroidManifestSource(
+        client: MockClient((_) async {
+          throw const SocketException('offline');
+        }),
+        clock: () => now,
+      );
+      await expectLater(offline.latest(), throwsA(isA<HttpException>()));
+    },
+  );
+
+  test(
+    'persists rate-limit cooldown independently of the other source',
+    () async {
+      var pagesCalls = 0;
+      var assetCalls = 0;
+      final client = MockClient((request) async {
+        if (request.url.host.endsWith('github.io')) {
+          pagesCalls++;
+          return http.Response('', 429, headers: {'retry-after': '900'});
+        }
+        assetCalls++;
+        return http.Response(manifest('v1.2.0'), 200);
+      });
+      await AndroidManifestSource(client: client, clock: () => now).latest();
+      now = now.add(const Duration(minutes: 5));
+      await AndroidManifestSource(client: client, clock: () => now).latest();
+      expect(pagesCalls, 1);
+      expect(assetCalls, 2);
+      now = now.add(const Duration(minutes: 10));
+      await AndroidManifestSource(client: client, clock: () => now).latest();
+      expect(pagesCalls, 2);
+      expect(assetCalls, 3);
+    },
+  );
 
   test('403/429 on both endpoints does not cause immediate retries', () async {
     var calls = 0;
     final client = MockClient((_) async {
       calls++;
-      return http.Response('', 403, headers: {
-        'x-ratelimit-reset': (now.add(const Duration(minutes: 10)).millisecondsSinceEpoch ~/ 1000).toString(),
-      });
+      return http.Response(
+        '',
+        403,
+        headers: {
+          'x-ratelimit-reset':
+              (now.add(const Duration(minutes: 10)).millisecondsSinceEpoch ~/
+                      1000)
+                  .toString(),
+        },
+      );
     });
-    await expectLater(AndroidManifestSource(client: client, clock: () => now).latest(), throwsA(isA<HttpException>()));
+    await expectLater(
+      AndroidManifestSource(client: client, clock: () => now).latest(),
+      throwsA(isA<HttpException>()),
+    );
     now = now.add(const Duration(minutes: 1));
-    await expectLater(AndroidManifestSource(client: client, clock: () => now).latest(), throwsA(isA<HttpException>()));
+    await expectLater(
+      AndroidManifestSource(client: client, clock: () => now).latest(),
+      throwsA(isA<HttpException>()),
+    );
     expect(calls, 2);
-    expect(updateRetryAt(now, {'retry-after': HttpDate.format(now.add(const Duration(minutes: 3)))}), now.add(const Duration(minutes: 3)));
+    expect(
+      updateRetryAt(now, {
+        'retry-after': HttpDate.format(now.add(const Duration(minutes: 3))),
+      }),
+      now.add(const Duration(minutes: 3)),
+    );
   });
 
   test('download integrity rejects a modified APK', () async {

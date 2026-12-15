@@ -8,7 +8,8 @@ const androidManifestSources = [
   'https://claralimasilva.github.io/miau-croche/version.json',
   'https://github.com/claralimasilva/miau-croche/releases/latest/download/version.json',
 ];
-const _releaseRoot = 'https://github.com/claralimasilva/miau-croche/releases/download/';
+const _releaseRoot =
+    'https://github.com/claralimasilva/miau-croche/releases/download/';
 const _cacheKey = 'android_update_manifest_v1';
 const _cacheDuration = Duration(minutes: 5);
 
@@ -97,6 +98,7 @@ DateTime updateRetryAt(DateTime now, Map<String, String> headers) {
   void extend(DateTime candidate) {
     if (candidate.isAfter(retry)) retry = candidate;
   }
+
   final after = headers['retry-after'];
   if (after != null) {
     final seconds = int.tryParse(after);
@@ -172,10 +174,14 @@ class AndroidManifestSource {
       }
       try {
         final uri = Uri.parse(androidManifestSources[index]);
-        const headers = {'Cache-Control': 'no-cache', 'Accept': 'application/json'};
-        final response = await (_client?.get(uri, headers: headers) ??
-                http.get(uri, headers: headers))
-            .timeout(const Duration(seconds: 15));
+        const headers = {
+          'Cache-Control': 'no-cache',
+          'Accept': 'application/json',
+        };
+        final response =
+            await (_client?.get(uri, headers: headers) ??
+                    http.get(uri, headers: headers))
+                .timeout(const Duration(seconds: 15));
         if (response.statusCode == 403 || response.statusCode == 429) {
           limited = true;
           await prefs.setInt(
@@ -213,13 +219,18 @@ class AndroidManifestSource {
       }
     }
     if (best == null) {
-      throw HttpException(limited
-          ? 'Serviço de atualização temporariamente limitado. Tente mais tarde.'
-          : 'Não foi possível consultar a versão publicada. Verifique a conexão e tente novamente.');
+      throw HttpException(
+        limited
+            ? 'Serviço de atualização temporariamente limitado. Tente mais tarde.'
+            : 'Não foi possível consultar a versão publicada. Verifique a conexão e tente novamente.',
+      );
     }
     await prefs.setString(
       _cacheKey,
-      jsonEncode({'checkedAt': _clock().millisecondsSinceEpoch, 'payload': bestPayload}),
+      jsonEncode({
+        'checkedAt': _clock().millisecondsSinceEpoch,
+        'payload': bestPayload,
+      }),
     );
     return best;
   }
