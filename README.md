@@ -87,6 +87,22 @@ O workflow `.github/workflows/build-apk.yml` gera o APK release e seu checksum S
 
 Para consultar ou baixar os artefatos, acesse a aba **Actions** do repositório e abra a execução correspondente.
 
+## Atualização dentro do aplicativo
+
+O app consulta dois manifestos HTTPS estáticos (sem token ou API REST pública):
+- `https://claralimasilva.github.io/miau-croche/version.json`
+- `https://github.com/claralimasilva/miau-croche/releases/latest/download/version.json`
+
+O manifesto contém o identificador do app, tag estável, versionCode quando conhecido, URL do APK, URL do arquivo SHA-256, hash SHA-256 e novidades da versão. A verificação automática ao abrir e a manual em Ajustes compartilham cache local de cinco minutos e respeitam Retry-After e X-RateLimit-Reset por origem. A versão mais recente válida das duas fontes é selecionada. Falhas de conexão não são confundidas com ausência de atualizações.
+
+A atualização verifica o checksum do manifesto, o arquivo de checksum da release, a integridade do APK e o certificado fixado, e exige um versionCode superior ao instalado. O instalador do Android confirma a atualização; não há reinstalação destrutiva nem mudança no banco de dados/Conta Miau.
+
+O workflow Android inclui o manifesto na release estável e aciona `android-version-pages.yml`. Em **Settings → Pages → Build and deployment → Source**, selecione **GitHub Actions** (uma vez, se ainda não estiver configurado). O workflow pode ser executado manualmente para reparar a publicação do Pages ou preparar um manifesto de release antiga. O asset da release continua funcionando se Pages estiver indisponível. Versões instaladas que ainda usam a API antiga podem precisar de uma atualização manual única pelo APK da release.
+
+O Miau Crochê é Android-only; não possui service worker/PWA. Caso uma versão web seja adicionada, não inclua `version.json` no cache offline nem o gere a partir do build web. Use apenas metadados de uma release Android estável publicada.
+
+Testes do gerador: `python3 -m unittest discover -s scripts -p 'test_*.py'`.
+
 ## Assinatura Android
 
 Todos os APKs distribuídos devem usar o mesmo keystore dedicado do Miau Crochê. Não gere outra chave para uma atualização: o Android só permite atualizar uma instalação existente quando o identificador do pacote e o certificado de assinatura são compatíveis.
@@ -113,7 +129,7 @@ Para publicação na Google Play, configure o Play App Signing e registre esta c
 
 ## Próximas etapas
 
-A atualização interna pelo GitHub Releases e as notificações com som estão especificadas na issue [#13](https://github.com/claralimasilva/miau-croche/issues/13), mas ainda não foram implementadas. O aplicativo atualmente mantém os dados localmente; backup/exportação permite transferi-los manualmente entre dispositivos.
+A atualização interna e as notificações com som da issue [#13](https://github.com/claralimasilva/miau-croche/issues/13) já possuem implementação. O aplicativo atualmente mantém os dados localmente; backup/exportação permite transferi-los manualmente entre dispositivos.
 
 ## Conta e backup (experimental)
 

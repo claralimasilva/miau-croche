@@ -7,6 +7,12 @@
 
 # Histórico de alterações do Miau Crochê
 
+## 1.0.20
+
+- A busca de atualizações agora usa um manifesto estático com alternativa na release, sem depender do limite da API pública do GitHub.
+- A verificação automática e manual compartilham cache de cinco minutos e respeitam limites temporários do serviço.
+- O APK é conferido pelo SHA-256 e pelo certificado antes da instalação, sem alterar seus projetos, histórico, configurações ou Conta Miau.
+
 ## 1.0.13
 
 - O widget ficou mais compacto, com patinha menor, contagens centralizadas e botões que acompanham o tamanho do texto.

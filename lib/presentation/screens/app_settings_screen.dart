@@ -150,7 +150,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         ),
         const SizedBox(height: 6),
         const Text(
-          'O aplicativo consulta as Releases públicas do GitHub sem interromper seu uso.',
+          'O aplicativo consulta um manifesto de versões, com verificação de integridade e sem interromper seu uso.',
         ),
         const SizedBox(height: 12),
         Card(
@@ -160,7 +160,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (_update == null)
-                  const Text('Nenhuma atualização disponível.')
+                  Text(_error != null ? 'Não foi possível verificar a versão.' : 'Nenhuma atualização disponível.')
                 else ...[
                   Text(
                     'Versão ${_update!.version}',
