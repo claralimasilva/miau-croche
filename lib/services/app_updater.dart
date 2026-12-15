@@ -34,7 +34,8 @@ class AppUpdater {
     final comparison = compareVersions(release.version, info.version);
     final installedCode = int.tryParse(info.buildNumber) ?? 0;
     if (comparison < 0 ||
-        (comparison == 0 && release.versionCode <= installedCode)) {
+        (release.versionCode > 0 && release.versionCode <= installedCode) ||
+        (comparison == 0 && release.versionCode == 0)) {
       return null;
     }
     return release;

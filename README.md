@@ -80,10 +80,10 @@ O CI executa instalação de dependências, formatação, análise estática e t
 
 O workflow `.github/workflows/build-apk.yml` gera o APK release e seu checksum SHA-256.
 
-- Em pull requests para `main`, o APK é compilado com assinatura debug, apenas para validar o build. O artefato fica disponível no GitHub Actions por 30 dias.
-- Em pushes para `main`, tags `v*` e execuções manuais, o workflow exige os segredos da assinatura estável, compila o APK assinado e publica o artefato.
-- Ao enviar uma tag como `v1.0.0`, o workflow também cria uma GitHub Release com o APK e o arquivo `.sha256`.
-- O APK de pull request serve para testes e não deve ser distribuído como atualização da instalação assinada para publicação.
+- Pull requests para `main` executam as verificações de formatação, análise e testes no workflow de qualidade.
+- Em pushes para `main`, o workflow Android exige a assinatura estável, compila o APK, calcula o checksum e publica uma release versionada automaticamente quando há uma nova versão a publicar.
+- Execuções manuais do workflow Android compilam e disponibilizam o artefato assinado, sem criar uma release automaticamente.
+- A release contém `miau-croche.apk`, `miau-croche.apk.sha256` e `version.json`. Os artefatos de build ficam disponíveis no GitHub Actions por 30 dias.
 
 Para consultar ou baixar os artefatos, acesse a aba **Actions** do repositório e abra a execução correspondente.
 
@@ -116,7 +116,7 @@ O repositório não deve conter o keystore, senhas ou conteúdo Base64. Configur
 
 O pacote de assinatura fornecido para este projeto contém o keystore e as instruções para configurar os segredos. Guarde uma cópia segura e offline do arquivo original e das credenciais. Nunca envie esses arquivos ao Git ou a issues/PRs.
 
-Os builds de pull request usam assinatura debug e não precisam dos segredos. Os builds de distribuição falham se algum segredo estiver ausente; não publicam silenciosamente um APK com outro certificado.
+As verificações de pull request não precisam dos segredos de assinatura. Os builds de distribuição falham se algum segredo estiver ausente; não publicam silenciosamente um APK com outro certificado.
 
 Para publicação na Google Play, configure o Play App Signing e registre esta chave como chave de upload. Mantenha a chave de upload original protegida e com backup.
 

@@ -21,6 +21,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   late final Future<PackageInfo> _packageInfo;
   ReleaseUpdate? _update;
   bool _checking = false;
+  bool _updateCheckFailed = false;
   bool _downloading = false;
   double _progress = 0;
   String? _status;
@@ -37,8 +38,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
     if (_checking) return;
     setState(() {
       _checking = true;
+      _updateCheckFailed = false;
       _error = null;
-      if (!silent) _status = 'Verificando atualizações…';
+      _status = silent ? null : 'Verificando atualizações…';
     });
     try {
       final update = await _updater.checkForUpdate();
@@ -52,8 +54,14 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
             : null;
       });
     } catch (error) {
-      if (mounted && !silent) {
-        setState(() => _error = 'Não foi possível verificar: $error');
+      if (mounted) {
+        setState(() {
+          _updateCheckFailed = true;
+          _status = null;
+          if (!silent) {
+            _error = 'Não foi possível verificar: $error';
+          }
+        });
       }
     } finally {
       if (mounted) {
@@ -160,7 +168,13 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (_update == null)
-                  Text(_error != null ? 'Não foi possível verificar a versão.' : 'Nenhuma atualização disponível.')
+                  Text(
+                    _checking
+                        ? 'Verificando atualizações…'
+                        : _updateCheckFailed
+                        ? 'Não foi possível verificar a versão.'
+                        : 'Nenhuma atualização disponível.',
+                  )
                 else ...[
                   Text(
                     'Versão ${_update!.version}',
