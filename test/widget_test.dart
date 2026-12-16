@@ -4,15 +4,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:miau_croche/main.dart';
+import 'package:miau_croche/core/theme/app_theme.dart';
 import 'package:miau_croche/presentation/screens/counter_screen.dart';
 import 'package:miau_croche/domain/models.dart';
 
 void main() {
+  test('mantém a tipografia Miau nos temas claro e escuro', () {
+    for (final theme in [AppTheme.light, AppTheme.dark]) {
+      expect(theme.textTheme.bodyMedium?.fontFamily, 'Nunito');
+      expect(theme.textTheme.labelLarge?.fontFamily, 'Nunito');
+      expect(theme.textTheme.titleLarge?.fontFamily, 'Quicksand');
+      expect(theme.textTheme.headlineSmall?.fontFamily, 'Quicksand');
+    }
+  });
+
   testWidgets('exibe a tela inicial do Miau Crochê', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const MiauCrocheApp());
     await tester.pumpAndSettle();
-    expect(find.text('Um ponto de cada vez.'), findsOneWidget);
+    final heading = find.text('Um ponto de cada vez.');
+    expect(heading, findsOneWidget);
+    expect(tester.widget<Text>(heading).style?.fontFamily, 'Quicksand');
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
@@ -28,6 +40,7 @@ void main() {
         'Centro de mesa natalino com acabamento em fio de malha dourado';
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.light,
         home: Scaffold(
           body: CounterScreen(
             counters: const [

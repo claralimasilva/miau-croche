@@ -176,7 +176,11 @@ class CounterScreen extends StatelessWidget {
       children: [
         const Text(
           'Contadores de crochê',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+          style: TextStyle(
+            fontFamily: 'Quicksand',
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+          ),
         ),
         const SizedBox(height: 6),
         const Text('Crie contadores independentes para cada peça ou etapa.'),
@@ -274,7 +278,11 @@ class CounterScreen extends StatelessWidget {
               children: [
                 const Text(
                   'Cronômetro da sessão',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+                  style: TextStyle(
+                    fontFamily: 'Quicksand',
+                    fontWeight: FontWeight.w800,
+                    fontSize: 17,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 Center(

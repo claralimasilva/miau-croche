@@ -53,7 +53,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
       children: [
         const Text(
           'Tempo e histórico',
-          style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800),
+          style: TextStyle(
+            fontFamily: 'Quicksand',
+            fontSize: 23,
+            fontWeight: FontWeight.w800,
+          ),
         ),
         const SizedBox(height: 5),
         const Text('Acompanhe o tempo dedicado a cada peça.'),
@@ -86,7 +90,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
               children: [
                 const Text(
                   'Sessão de trabalho',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                  style: TextStyle(
+                    fontFamily: 'Quicksand',
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 if (active == null) ...[
@@ -176,7 +184,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
         const SizedBox(height: 18),
         const Text(
           'Tempo por projeto',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          style: TextStyle(
+            fontFamily: 'Quicksand',
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
         ),
         const SizedBox(height: 8),
         if (widget.projects.isEmpty)
@@ -216,7 +228,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
         const SizedBox(height: 18),
         const Text(
           'Histórico de sessões',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          style: TextStyle(
+            fontFamily: 'Quicksand',
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
         ),
         const SizedBox(height: 8),
         if (sessions.isEmpty)
@@ -308,7 +324,11 @@ class _MetricCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             value,
-            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+            style: const TextStyle(
+              fontFamily: 'Quicksand',
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+            ),
           ),
           Text(label, style: const TextStyle(fontSize: 12), maxLines: 2),
         ],

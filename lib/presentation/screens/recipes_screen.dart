@@ -49,7 +49,11 @@ class _RecipesScreenState extends State<RecipesScreen> {
       children: [
         const Text(
           'Biblioteca de receitas',
-          style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800),
+          style: TextStyle(
+            fontFamily: 'Quicksand',
+            fontSize: 23,
+            fontWeight: FontWeight.w800,
+          ),
         ),
         const SizedBox(height: 5),
         const Text('Guarde materiais, medidas e instruções das suas peças.'),

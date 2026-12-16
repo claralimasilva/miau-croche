@@ -7,6 +7,11 @@
 
 # Histórico de alterações do Miau Crochê
 
+## 1.0.21
+
+- O app adota as fontes Quicksand e Nunito, seguindo a identidade dos demais aplicativos Miau, com funcionamento offline.
+- Os widgets Android passam a usar a mesma tipografia em versões compatíveis do sistema.
+
 ## 1.0.20
 
 - A busca de atualizações agora usa um manifesto estático com alternativa na release, sem depender do limite da API pública do GitHub.

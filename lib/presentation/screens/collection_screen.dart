@@ -32,7 +32,11 @@ class CollectionScreen extends StatelessWidget {
     children: [
       Text(
         title,
-        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+        style: const TextStyle(
+          fontFamily: 'Quicksand',
+          fontSize: 22,
+          fontWeight: FontWeight.w800,
+        ),
       ),
       const SizedBox(height: 6),
       Text(

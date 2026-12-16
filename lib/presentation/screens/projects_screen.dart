@@ -49,7 +49,11 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
       children: [
         const Text(
           'Seus projetos',
-          style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800),
+          style: TextStyle(
+            fontFamily: 'Quicksand',
+            fontSize: 23,
+            fontWeight: FontWeight.w800,
+          ),
         ),
         const SizedBox(height: 5),
         const Text('Organize suas peças e acompanhe cada etapa.'),
