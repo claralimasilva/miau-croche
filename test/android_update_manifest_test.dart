@@ -24,6 +24,10 @@ String manifest(String tag, {String app = 'miau-croche', String? apkUrl}) {
   });
 }
 
+// The published JSON is UTF-8 even when the release asset has no charset.
+http.Response manifestResponse(String payload) =>
+    http.Response.bytes(utf8.encode(payload), 200);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late DateTime now;
@@ -64,16 +68,16 @@ void main() {
       var calls = 0;
       final client = MockClient((request) async {
         calls++;
-        return http.Response(
+        return manifestResponse(
           manifest(
             request.url.host.endsWith('github.io') ? 'v1.9.0' : 'v1.10.0',
           ),
-          200,
         );
       });
       final source = AndroidManifestSource(client: client, clock: () => now);
       final pair = await Future.wait([source.latest(), source.latest()]);
       expect(pair.map((item) => item.version), everyElement('1.10.0'));
+      expect(pair.map((item) => item.notes), everyElement('Atualização'));
       expect(calls, 2);
       now = now.add(const Duration(minutes: 4, seconds: 59));
       expect(
@@ -98,7 +102,7 @@ void main() {
           if (request.url.host.endsWith('github.io')) {
             throw const SocketException('offline');
           }
-          return http.Response(manifest('v1.2.0'), 200);
+          return manifestResponse(manifest('v1.2.0'));
         }),
         clock: () => now,
       );
@@ -125,7 +129,7 @@ void main() {
           return http.Response('', 429, headers: {'retry-after': '900'});
         }
         assetCalls++;
-        return http.Response(manifest('v1.2.0'), 200);
+        return manifestResponse(manifest('v1.2.0'));
       });
       await AndroidManifestSource(client: client, clock: () => now).latest();
       now = now.add(const Duration(minutes: 5));
