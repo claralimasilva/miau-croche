@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
@@ -100,8 +101,10 @@ jobs:
           analyze_status=$?
           flutter test
           test_status=$?
-          echo "Format: $format_status | Analyze: $analyze_status | Tests: $test_status"
-          if [ "$format_status" -ne 0 ] || [ "$analyze_status" -ne 0 ] || [ "$test_status" -ne 0 ]; then
+          python3 -m unittest discover -s scripts -p 'test_*.py'
+          manifest_status=$?
+          echo "Format: $format_status | Analyze: $analyze_status | Tests: $test_status | Manifest: $manifest_status"
+          if [ "$format_status" -ne 0 ] || [ "$analyze_status" -ne 0 ] || [ "$test_status" -ne 0 ] || [ "$manifest_status" -ne 0 ]; then
             exit 1
           fi
       - name: Configure stable Android signing
@@ -182,18 +185,28 @@ jobs:
           try:
               start = next(index for index, line in enumerate(lines) if line.strip() == section) + 1
           except StopIteration:
-              raise SystemExit(0)
-          end = next(
-              (index for index in range(start, len(lines)) if lines[index].startswith("## ")),
-              len(lines),
-          )
-          notes = "\n".join(lines[start:end]).strip()
-          if not notes:
-              raise SystemExit(0)
+              notes = "Melhorias de estabilidade e manutenção do Miau Crochê."
+          else:
+              end = next(
+                  (index for index in range(start, len(lines)) if lines[index].startswith("## ")),
+                  len(lines),
+              )
+              notes = "\n".join(lines[start:end]).strip() or "Melhorias de estabilidade e manutenção do Miau Crochê."
           Path("release-notes.md").write_text(notes + "\n")
           with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
               print("body_path=release-notes.md", "has_notes=true", sep="\n", file=output)
           PY
+      - name: Generate Android version manifest
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.release.outputs.should_publish == 'true'
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_BUILD: ${{ steps.release.outputs.build }}
+        run: |
+          python3 scripts/android_version_manifest.py create \
+            --tag "$RELEASE_TAG" --version-code "$RELEASE_BUILD" \
+            --notes release-notes.md \
+            --checksum build/app/outputs/flutter-apk/miau-croche.apk.sha256 \
+            --output build/app/outputs/flutter-apk/version.json
       - name: Publish GitHub Release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.release.outputs.should_publish == 'true'
         uses: softprops/action-gh-release@v3
@@ -201,10 +214,19 @@ jobs:
           tag_name: ${{ steps.release.outputs.tag }}
           target_commitish: ${{ github.sha }}
           body_path: ${{ steps.changelog.outputs.body_path }}
-          generate_release_notes: ${{ steps.changelog.outputs.has_notes != 'true' }}
+          generate_release_notes: false
+          fail_on_unmatched_files: true
+          draft: false
+          prerelease: false
           files: |
             build/app/outputs/flutter-apk/miau-croche.apk
             build/app/outputs/flutter-apk/miau-croche.apk.sha256
+            build/app/outputs/flutter-apk/version.json
+      - name: Refresh GitHub Pages manifest
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.release.outputs.should_publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run android-version-pages.yml --ref main
       - name: Remove signing material
         if: always()
         run: rm -f android/app/upload-keystore.jks

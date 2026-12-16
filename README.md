@@ -80,12 +80,28 @@ O CI executa instalação de dependências, formatação, análise estática e t
 
 O workflow `.github/workflows/build-apk.yml` gera o APK release e seu checksum SHA-256.
 
-- Em pull requests para `main`, o APK é compilado com assinatura debug, apenas para validar o build. O artefato fica disponível no GitHub Actions por 30 dias.
-- Em pushes para `main`, tags `v*` e execuções manuais, o workflow exige os segredos da assinatura estável, compila o APK assinado e publica o artefato.
-- Ao enviar uma tag como `v1.0.0`, o workflow também cria uma GitHub Release com o APK e o arquivo `.sha256`.
-- O APK de pull request serve para testes e não deve ser distribuído como atualização da instalação assinada para publicação.
+- Pull requests para `main` executam as verificações de formatação, análise e testes no workflow de qualidade.
+- Em pushes para `main`, o workflow Android exige a assinatura estável, compila o APK, calcula o checksum e publica uma release versionada automaticamente quando há uma nova versão a publicar.
+- Execuções manuais do workflow Android compilam e disponibilizam o artefato assinado, sem criar uma release automaticamente.
+- A release contém `miau-croche.apk`, `miau-croche.apk.sha256` e `version.json`. Os artefatos de build ficam disponíveis no GitHub Actions por 30 dias.
 
 Para consultar ou baixar os artefatos, acesse a aba **Actions** do repositório e abra a execução correspondente.
+
+## Atualização dentro do aplicativo
+
+O app consulta dois manifestos HTTPS estáticos (sem token ou API REST pública):
+- `https://claralimasilva.github.io/miau-croche/version.json`
+- `https://github.com/claralimasilva/miau-croche/releases/latest/download/version.json`
+
+O manifesto contém o identificador do app, tag estável, versionCode quando conhecido, URL do APK, URL do arquivo SHA-256, hash SHA-256 e novidades da versão. A verificação automática ao abrir e a manual em Ajustes compartilham cache local de cinco minutos e respeitam Retry-After e X-RateLimit-Reset por origem. A versão mais recente válida das duas fontes é selecionada. Falhas de conexão não são confundidas com ausência de atualizações.
+
+A atualização verifica o checksum do manifesto, o arquivo de checksum da release, a integridade do APK e o certificado fixado, e exige um versionCode superior ao instalado. O instalador do Android confirma a atualização; não há reinstalação destrutiva nem mudança no banco de dados/Conta Miau.
+
+O workflow Android inclui o manifesto na release estável e aciona `android-version-pages.yml`. Em **Settings → Pages → Build and deployment → Source**, selecione **GitHub Actions** (uma vez, se ainda não estiver configurado). O workflow pode ser executado manualmente para reparar a publicação do Pages ou preparar um manifesto de release antiga. O asset da release continua funcionando se Pages estiver indisponível. Versões instaladas que ainda usam a API antiga podem precisar de uma atualização manual única pelo APK da release.
+
+O Miau Crochê é Android-only; não possui service worker/PWA. Caso uma versão web seja adicionada, não inclua `version.json` no cache offline nem o gere a partir do build web. Use apenas metadados de uma release Android estável publicada.
+
+Testes do gerador: `python3 -m unittest discover -s scripts -p 'test_*.py'`.
 
 ## Assinatura Android
 
@@ -100,7 +116,7 @@ O repositório não deve conter o keystore, senhas ou conteúdo Base64. Configur
 
 O pacote de assinatura fornecido para este projeto contém o keystore e as instruções para configurar os segredos. Guarde uma cópia segura e offline do arquivo original e das credenciais. Nunca envie esses arquivos ao Git ou a issues/PRs.
 
-Os builds de pull request usam assinatura debug e não precisam dos segredos. Os builds de distribuição falham se algum segredo estiver ausente; não publicam silenciosamente um APK com outro certificado.
+As verificações de pull request não precisam dos segredos de assinatura. Os builds de distribuição falham se algum segredo estiver ausente; não publicam silenciosamente um APK com outro certificado.
 
 Para publicação na Google Play, configure o Play App Signing e registre esta chave como chave de upload. Mantenha a chave de upload original protegida e com backup.
 
@@ -113,7 +129,7 @@ Para publicação na Google Play, configure o Play App Signing e registre esta c
 
 ## Próximas etapas
 
-A atualização interna pelo GitHub Releases e as notificações com som estão especificadas na issue [#13](https://github.com/claralimasilva/miau-croche/issues/13), mas ainda não foram implementadas. O aplicativo atualmente mantém os dados localmente; backup/exportação permite transferi-los manualmente entre dispositivos.
+A atualização interna e as notificações com som da issue [#13](https://github.com/claralimasilva/miau-croche/issues/13) já possuem implementação. O aplicativo atualmente mantém os dados localmente; backup/exportação permite transferi-los manualmente entre dispositivos.
 
 ## Conta e backup (experimental)
 

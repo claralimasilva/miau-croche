@@ -1,0 +1,75 @@
+name: Android version manifest (Pages)
+on:
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-version-pages
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'release' && !github.event.release.prerelease && !github.event.release.draft)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Select latest published stable Android release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          python3 scripts/android_version_manifest.py published \
+            --releases "$RUNNER_TEMP/releases.json" --output "$RUNNER_TEMP/release.json"
+          tag="$(jq -r '.tag_name' "$RUNNER_TEMP/release.json")"
+          mkdir -p "$RUNNER_TEMP/metadata" _site
+          gh release download "$tag" --pattern 'miau-croche.apk.sha256' --dir "$RUNNER_TEMP/metadata"
+          # Existing stable releases may predate the new manifest. Backfill from
+          # their actual published checksum, never from a web or local build.
+          if jq -e 'any(.assets[]; .name == "version.json")' "$RUNNER_TEMP/release.json" >/dev/null; then
+            gh release download "$tag" --pattern 'version.json' --dir "$RUNNER_TEMP/metadata"
+          else
+            printf '%s\n' 'Melhorias de estabilidade e manutenção do Miau Crochê.' > "$RUNNER_TEMP/notes.md"
+            python3 scripts/android_version_manifest.py create \
+              --tag "$tag" --notes "$RUNNER_TEMP/notes.md" \
+              --checksum "$RUNNER_TEMP/metadata/miau-croche.apk.sha256" \
+              --output "$RUNNER_TEMP/metadata/version.json"
+            # Check the release checksum and identity before uploading.
+            python3 scripts/android_version_manifest.py verify \
+              --releases "$RUNNER_TEMP/release.json" \
+              --manifest "$RUNNER_TEMP/metadata/version.json" \
+              --checksum "$RUNNER_TEMP/metadata/miau-croche.apk.sha256" \
+              --output _site/version.json
+            gh release upload "$tag" "$RUNNER_TEMP/metadata/version.json"
+          fi
+          python3 scripts/android_version_manifest.py verify \
+            --releases "$RUNNER_TEMP/release.json" \
+            --manifest "$RUNNER_TEMP/metadata/version.json" \
+            --checksum "$RUNNER_TEMP/metadata/miau-croche.apk.sha256" \
+            --output _site/version.json
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
