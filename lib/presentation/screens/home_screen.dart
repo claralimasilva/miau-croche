@@ -46,7 +46,11 @@ class HomeScreen extends StatelessWidget {
           children: [
             const Text(
               'Um ponto de cada vez.',
-              style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800),
+              style: TextStyle(
+                fontFamily: 'Quicksand',
+                fontSize: 23,
+                fontWeight: FontWeight.w800,
+              ),
             ),
             const SizedBox(height: 6),
             const Text('Seu cantinho para organizar e acompanhar o crochê.'),
@@ -88,7 +92,11 @@ class HomeScreen extends StatelessWidget {
       const SizedBox(height: 20),
       const Text(
         'Seu espaço de criação',
-        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+        style: TextStyle(
+          fontFamily: 'Quicksand',
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+        ),
       ),
       const SizedBox(height: 10),
       _QuickLink(

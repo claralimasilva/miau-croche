@@ -88,6 +88,7 @@ class CounterCard extends StatelessWidget {
               Text(
                 title,
                 style: const TextStyle(
+                  fontFamily: 'Quicksand',
                   fontWeight: FontWeight.w700,
                   fontSize: 17,
                 ),

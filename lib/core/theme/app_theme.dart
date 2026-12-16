@@ -23,6 +23,22 @@ abstract final class AppTheme {
 
   static ThemeData _build(ColorScheme colors, {Color? cardColor}) => ThemeData(
     useMaterial3: true,
+    fontFamily: 'Nunito',
+    textTheme: const TextTheme(
+      displayLarge: TextStyle(fontFamily: 'Quicksand'),
+      displayMedium: TextStyle(fontFamily: 'Quicksand'),
+      displaySmall: TextStyle(fontFamily: 'Quicksand'),
+      headlineLarge: TextStyle(fontFamily: 'Quicksand'),
+      headlineMedium: TextStyle(fontFamily: 'Quicksand'),
+      headlineSmall: TextStyle(
+        fontFamily: 'Quicksand',
+        fontWeight: FontWeight.w700,
+      ),
+      titleLarge: TextStyle(
+        fontFamily: 'Quicksand',
+        fontWeight: FontWeight.w700,
+      ),
+    ),
     colorScheme: colors,
     scaffoldBackgroundColor: colors.surface,
     appBarTheme: AppBarTheme(

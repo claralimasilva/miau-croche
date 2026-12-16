@@ -154,7 +154,11 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         if (widget.cloudPanel != null) widget.cloudPanel!,
         const Text(
           'Atualizações',
-          style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+          style: TextStyle(
+            fontFamily: 'Quicksand',
+            fontSize: 21,
+            fontWeight: FontWeight.w800,
+          ),
         ),
         const SizedBox(height: 6),
         const Text(
@@ -235,7 +239,11 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         ],
         const Text(
           'Notificações',
-          style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+          style: TextStyle(
+            fontFamily: 'Quicksand',
+            fontSize: 21,
+            fontWeight: FontWeight.w800,
+          ),
         ),
         const SizedBox(height: 6),
         const Text(
@@ -267,7 +275,11 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
         const SizedBox(height: 22),
         const Text(
           'Sobre',
-          style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+          style: TextStyle(
+            fontFamily: 'Quicksand',
+            fontSize: 21,
+            fontWeight: FontWeight.w800,
+          ),
         ),
         const SizedBox(height: 10),
         Card(

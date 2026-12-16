@@ -2,9 +2,13 @@
 
 Aplicativo Android desenvolvido em Flutter para organizar projetos de crochê, acompanhar receitas, contar pontos e carreiras e registrar o tempo dedicado a cada peça.
 
+## Identidade visual
+
+A tipografia compartilhada com o Miau Treino usa Quicksand nos títulos e Nunito nos textos e controles. As fontes e suas licenças OFL são incluídas no aplicativo, sem dependência de internet. Os widgets Android usam as fontes locais a partir da API 26 e a fonte do sistema em versões anteriores.
+
 ## Capturas de tela
 
-Telas do app com dados de exemplo.
+Telas do app com dados de exemplo (capturas anteriores à atualização de tipografia).
 
 | Tela | Modo claro | Modo escuro |
 | --- | --- | --- |

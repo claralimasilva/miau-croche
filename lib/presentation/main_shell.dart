@@ -312,7 +312,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 children: [
                   const Text(
                     'Uma novidade chegou!',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+                    style: TextStyle(
+                      fontFamily: 'Quicksand',
+                      fontWeight: FontWeight.w800,
+                      fontSize: 18,
+                    ),
                   ),
                   Text(
                     'Miau Crochê · versão ${update.version}',
@@ -703,7 +707,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             children: [
               const Text(
                 'Backup e transferência',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                style: TextStyle(
+                  fontFamily: 'Quicksand',
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               const SizedBox(height: 8),
               const Text(
