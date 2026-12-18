@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <!-- Extend the artwork's light-to-dark pink behind the adaptive mask:
+         padding the mascot must not leave a solid pink edge. -->
+    <gradient
+        android:angle="270"
+        android:startColor="#FFE6E2"
+        android:centerColor="#F8AFBB"
+        android:endColor="#DF7090" />
+</shape>
