@@ -58,14 +58,25 @@ def main():
     apple = silhouette(ROOT / "web/icons/apple-touch-icon.png")
     assert max(x**4 + y**4 for x, y in apple) < 1, "Apple rounded tile clips the mascot"
 
-    # The center of the restored upper-left ear contour should have ink,
-    # independent of platform compositing, in every active exported size.
-    for icon in [*manifest["icons"], {"src": "icons/apple-touch-icon.png"}]:
-        points = silhouette(ROOT / "web" / icon["src"])
-        x, y = -.61, -.66
-        if icon.get("purpose") == "maskable":
-            x, y = x * 330 / 512, y * 330 / 512
-        assert any(abs(px - x) < .025 and abs(py - y) < .022 for px, py in points), icon["src"]
+    # Sample the restored line near the center of each original interruption.
+    # Convert landmarks from the canonical 512px art to normalized positions.
+    landmarks = {
+        "left ear": (100, 87),
+        "left forearm": (109, 399),
+        "heart curl": (437, 412),
+    }
+    variants = [(RES / "drawable-nodpi/miau_croche_launcher.webp", 1.0)]
+    variants.extend(
+        (ROOT / "web" / icon["src"], 330 / 512 if icon.get("purpose") == "maskable" else 1.0)
+        for icon in [*manifest["icons"], {"src": "icons/apple-touch-icon.png"}]
+    )
+    for file, scale in variants:
+        points = silhouette(file)
+        for part, (x, y) in landmarks.items():
+            x, y = scale * (2 * x / 512 - 1), scale * (2 * y / 512 - 1)
+            assert any(abs(px - x) < .025 and abs(py - y) < .022 for px, py in points), (
+                f"{file}: missing {part} outline"
+            )
 
     # The status/tray glyph itself must not carry a painted pink background or
     # ring. Any colored container outside it belongs to the system.
