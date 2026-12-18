@@ -22,6 +22,7 @@ dependencies:
   crypto: ^3.0.7
   package_info_plus: ^10.2.2
   open_filex: ^4.7.0
+  web: ^1.1.1
 
 dev_dependencies:
   flutter_test:

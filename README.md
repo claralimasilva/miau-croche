@@ -1,6 +1,6 @@
 # Miau Crochê
 
-Aplicativo Android desenvolvido em Flutter para organizar projetos de crochê, acompanhar receitas, contar pontos e carreiras e registrar o tempo dedicado a cada peça.
+Aplicativo desenvolvido em Flutter para organizar projetos de crochê, acompanhar receitas, contar pontos e carreiras e registrar o tempo dedicado a cada peça.
 
 ## Identidade visual
 
@@ -80,6 +80,14 @@ dart format --set-exit-if-changed .
 
 O CI executa instalação de dependências, formatação, análise estática e testes automatizados. O workflow de qualidade está em `.github/workflows/quality-checks.yml`.
 
+## Versão web
+
+No PC, abra pelo navegador. No iPhone, abra no Safari e use **Compartilhar → Adicionar à Tela de Início**. O endereço oficial deverá usar HTTPS: a instalação e alguns recursos do navegador dependem disso. Não é necessário instalar o APK.
+
+Os widgets, as notificações nativas e o instalador de atualizações do Android continuam exclusivos do Android. Projetos e contagens locais ficam neste navegador; limpar os dados do site pode apagá-los. Faça exportações regularmente ou use a Conta Miau. A instalação não garante funcionamento offline.
+
+Para testar a versão web, execute `bash scripts/build-web.sh` e sirva `build/web` (por exemplo, `python3 -m http.server 8037 --directory build/web`). No GitHub Actions, o workflow **Flutter Web** gera um artefato para revisão sem publicar um site nem um APK.
+
 ## APK e GitHub Actions
 
 O workflow `.github/workflows/build-apk.yml` gera o APK release e seu checksum SHA-256.
@@ -103,7 +111,7 @@ A atualização verifica o checksum do manifesto, o arquivo de checksum da relea
 
 O workflow Android inclui o manifesto na release estável e aciona `android-version-pages.yml`. Em **Settings → Pages → Build and deployment → Source**, selecione **GitHub Actions** (uma vez, se ainda não estiver configurado). O workflow pode ser executado manualmente para reparar a publicação do Pages ou preparar um manifesto de release antiga. O asset da release continua funcionando se Pages estiver indisponível. Versões instaladas que ainda usam a API antiga podem precisar de uma atualização manual única pelo APK da release.
 
-O Miau Crochê é Android-only; não possui service worker/PWA. Caso uma versão web seja adicionada, não inclua `version.json` no cache offline nem o gere a partir do build web. Use apenas metadados de uma release Android estável publicada.
+O atualizador de APK é exclusivo do Android. O build web não gera nem usa o manifesto de versão Android.
 
 Testes do gerador: `python3 -m unittest discover -s scripts -p 'test_*.py'`.
 

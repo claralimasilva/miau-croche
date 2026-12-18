@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:flutter/services.dart';
 
 import 'android_update_manifest.dart';
+import 'platform_support.dart';
 export 'android_update_manifest.dart' show ReleaseUpdate, compareVersions;
 
 const miauSigningCertificateSha256 =
@@ -29,6 +30,7 @@ class AppUpdater {
   static final _sharedSource = AndroidManifestSource();
 
   Future<ReleaseUpdate?> checkForUpdate() async {
+    if (!supportsAndroidServices) return null;
     final release = await _sharedSource.latest();
     final info = await PackageInfo.fromPlatform();
     final comparison = compareVersions(release.version, info.version);
@@ -54,6 +56,9 @@ class AppUpdater {
     ReleaseUpdate release, {
     void Function(double progress)? onProgress,
   }) async {
+    if (!supportsAndroidServices) {
+      throw UnsupportedError('Atualizações por APK exigem Android.');
+    }
     final info = await PackageInfo.fromPlatform();
     final directory = await getApplicationDocumentsDirectory();
     final apkFile = File(
