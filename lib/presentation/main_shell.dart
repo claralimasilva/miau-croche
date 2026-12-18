@@ -2,22 +2,23 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
+
 import 'screens/app_settings_screen.dart';
 import 'screens/cloud_panel.dart';
 import '../services/app_notifications.dart';
 import '../services/app_updater.dart';
 import '../services/project_widget.dart';
+import '../services/platform_support.dart';
+import 'centered_app_page.dart';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:open_filex/open_filex.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import '../data/crochet_repository.dart';
+import '../data/attachment_store.dart';
 import '../data/backup_service.dart';
 import '../data/automatic_cloud_backup.dart';
 import '../domain/models.dart';
@@ -27,6 +28,7 @@ import 'screens/home_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/projects_screen.dart';
 import 'screens/recipes_screen.dart';
+import 'screens/web_attachment_gallery.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({required this.repository, super.key});
@@ -38,6 +40,7 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   late final CrochetAppState _state;
+  final _attachments = const AttachmentStore();
   int _tab = 0;
   Timer? _cloudDebounce;
   bool _settingsOpen = false;
@@ -81,11 +84,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       onSessionAlertChanged: AppNotifications.syncSessionLimit,
     )..addListener(_refresh);
     unawaited(_loadInitialData());
-    unawaited(AppNotifications.initialize());
+    if (supportsAndroidServices) unawaited(AppNotifications.initialize());
   }
 
   Future<void> _loadInitialData() async {
-    await _projectWidget.initialize(_queueWidgetLaunch);
+    if (supportsAndroidServices) {
+      await _projectWidget.initialize(_queueWidgetLaunch);
+    }
     if (!mounted) return;
     await _state.load();
     await _syncWidgetCounts();
@@ -94,7 +99,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _consumeWidgetLaunch();
-      unawaited(_checkForUpdates());
+      if (supportsAndroidServices) unawaited(_checkForUpdates());
     });
   }
 
@@ -109,6 +114,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Future<void> _syncWidgetCounts() {
+    if (!supportsAndroidServices) return Future.value();
     _widgetSync = _widgetSync.then((_) async {
       final counts = await _projectWidget.readCounts();
       if (!mounted) return;
@@ -173,7 +179,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _state.counters.where((item) => item.projectId == projectId).firstOrNull;
 
   void _updateProjectWidget({String? selectCounterId}) {
-    if (!Platform.isAndroid) return;
+    if (!supportsAndroidServices) return;
     final secondsByProject = <String?, int>{};
     for (final session in _state.sessions) {
       secondsByProject.update(
@@ -267,12 +273,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Future<void> _openReference(String reference) async {
-    final url = Uri.tryParse(reference);
-    final isWeb = url?.scheme == 'http' || url?.scheme == 'https';
-    final opened = isWeb
-        ? await _projectWidget.openVideo(reference)
-        : (await OpenFilex.open(reference, type: 'application/pdf')).type ==
-              ResultType.done;
+    var opened = false;
+    try {
+      opened = !kIsWeb && isRemoteAttachment(reference)
+          ? await _projectWidget.openVideo(reference)
+          : await _attachments.openReference(reference);
+    } on Exception {
+      // The browser may deny local file access, or the attachment was removed.
+    } on StateError {
+      // IndexedDB can be unavailable in restricted browsing contexts.
+    }
     if (!mounted || opened) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Não foi possível abrir a referência.')),
@@ -481,9 +491,76 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  static const _desktopNavMinWidth = 1050.0;
+  static const _destinations = [
+    (label: 'Início', icon: Icons.pets_outlined, selected: Icons.pets_rounded),
+    (
+      label: 'Contador',
+      icon: Icons.add_circle_outline_rounded,
+      selected: Icons.add_circle_rounded,
+    ),
+    (
+      label: 'Projetos',
+      icon: Icons.work_outline_rounded,
+      selected: Icons.work_rounded,
+    ),
+    (
+      label: 'Histórico',
+      icon: Icons.history_toggle_off_rounded,
+      selected: Icons.history_rounded,
+    ),
+    (
+      label: 'Receitas',
+      icon: Icons.menu_book_outlined,
+      selected: Icons.menu_book_rounded,
+    ),
+  ];
+
+  void _selectTab(int index) => setState(() => _tab = index);
+
   @override
   Widget build(BuildContext context) {
-    const titles = ['Início', 'Contador', 'Projetos', 'Histórico', 'Receitas'];
+    if (!kIsWeb) return CenteredAppPage(child: _buildScaffold(context));
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final sidebar = constraints.maxWidth >= _desktopNavMinWidth;
+        return ColoredBox(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: Row(
+            children: [
+              if (sidebar)
+                NavigationRail(
+                  extended: true,
+                  minExtendedWidth: 184,
+                  groupAlignment: -1,
+                  scrollable: true,
+                  selectedIndex: _tab,
+                  onDestinationSelected: _selectTab,
+                  destinations: [
+                    for (final destination in _destinations)
+                      NavigationRailDestination(
+                        icon: Icon(destination.icon),
+                        selectedIcon: Icon(destination.selected),
+                        label: Text(destination.label),
+                      ),
+                  ],
+                ),
+              if (sidebar) const VerticalDivider(width: 1),
+              Expanded(
+                // Keep the same scaffold and IndexedStack during resize.
+                key: const ValueKey('croche-workspace'),
+                child: CenteredAppPage(
+                  child: _buildScaffold(context, sidebar: sidebar),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context, {bool sidebar = false}) {
     final selectedCounterId = _selectedCounter?.id ?? '';
     return Scaffold(
       appBar: AppBar(
@@ -523,7 +600,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             ),
             const SizedBox(width: 10),
             Text(
-              titles[_tab],
+              _destinations[_tab].label,
               style: const TextStyle(fontWeight: FontWeight.w800),
             ),
           ],
@@ -581,7 +658,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   onAdd: () => _editProject(),
                   onEdit: _editProject,
                   onCounter: _openProjectCounter,
-                  onWidget: _setWidgetProject,
+                  onWidget: supportsAndroidServices ? _setWidgetProject : null,
                   onReference: _openReference,
                   onDelete: (id) => _confirmDelete(
                     title: 'Excluir projeto?',
@@ -620,41 +697,24 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 ),
               ],
             ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (value) => setState(() => _tab = value),
-        indicatorShape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.pets_outlined),
-            selectedIcon: Icon(Icons.pets_rounded),
-            label: 'Início',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.add_circle_outline_rounded),
-            selectedIcon: Icon(Icons.add_circle_rounded),
-            label: 'Contador',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.work_outline_rounded),
-            selectedIcon: Icon(Icons.work_rounded),
-            label: 'Projetos',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.history_toggle_off_rounded),
-            selectedIcon: Icon(Icons.history_rounded),
-            label: 'Histórico',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.menu_book_outlined),
-            selectedIcon: Icon(Icons.menu_book_rounded),
-            label: 'Receitas',
-          ),
-        ],
-      ),
+      bottomNavigationBar: sidebar
+          ? null
+          : NavigationBar(
+              selectedIndex: _tab,
+              onDestinationSelected: _selectTab,
+              indicatorShape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+              destinations: [
+                for (final destination in _destinations)
+                  NavigationDestination(
+                    icon: Icon(destination.icon),
+                    selectedIcon: Icon(destination.selected),
+                    label: destination.label,
+                  ),
+              ],
+            ),
     );
   }
 
@@ -753,10 +813,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       };
       final images = <String, List<int>>{};
       for (final path in imagePaths) {
-        if (path.startsWith('http://') || path.startsWith('https://')) continue;
-        final file = File(path);
-        if (await file.exists()) {
-          images[path] = await file.readAsBytes();
+        if (isRemoteAttachment(path)) continue;
+        try {
+          final bytes = await _attachments.read(path);
+          if (bytes != null) images[path] = bytes;
+        } on UnmanagedAttachment {
+          // Old paths from another device are metadata, not readable files.
         }
       }
       final backup = CrochetBackup(
@@ -767,11 +829,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       final bytes = Uint8List.fromList(utf8.encode(backup.encode()));
       final saved = await FilePicker.saveFile(
         dialogTitle: 'Salvar backup do Miau Crochê',
+        mimeType: 'application/json',
         fileName:
             'miau-croche-backup-${DateTime.now().toIso8601String().substring(0, 10)}.json',
         bytes: bytes,
       );
-      if (!mounted || saved == null) {
+      if (!mounted || (!kIsWeb && saved == null)) {
         return;
       }
       ScaffoldMessenger.of(context).showSnackBar(
@@ -848,25 +911,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         return;
       }
 
-      final appDirectory = await getApplicationDocumentsDirectory();
-      final imageDirectory = Directory(
-        p.join(appDirectory.path, 'miau_croche', 'images'),
-      );
-      await imageDirectory.create(recursive: true);
       final restoredPaths = <String, String>{};
       for (final entry in backup.images.entries) {
-        final extension = p.extension(entry.key).isEmpty
-            ? '.jpg'
-            : p.extension(entry.key);
-        final destination = File(
-          p.join(
-            imageDirectory.path,
-            'backup-${DateTime.now().microsecondsSinceEpoch}-${restoredPaths.length}$extension',
-          ),
+        // Never use the imported path as a filesystem destination.
+        restoredPaths[entry.key] = await _attachments.write(
+          entry.value,
+          entry.key,
         );
-        await destination.writeAsBytes(entry.value, flush: true);
-        restoredPaths[entry.key] = destination.path;
       }
+      if (!mounted) return;
       String remap(String path) => restoredPaths[path] ?? path;
       final restoredData = CrochetAppData(
         stitches: data.stitches,
@@ -1076,6 +1129,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   Future<void> _pickPhoto(
     TextEditingController controller,
     StateSetter updateDialog,
+    BuildContext dialogContext,
   ) async {
     try {
       final picked = await ImagePicker().pickImage(
@@ -1085,22 +1139,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       if (picked == null) {
         return;
       }
-      final appDirectory = await getApplicationDocumentsDirectory();
-      final photoDirectory = Directory(
-        p.join(appDirectory.path, 'miau_croche', 'images'),
+      if (!dialogContext.mounted) return;
+      final destination = await _attachments.write(
+        await picked.readAsBytes(),
+        picked.name,
       );
-      await photoDirectory.create(recursive: true);
-      final extension = p.extension(picked.path).isEmpty
-          ? '.jpg'
-          : p.extension(picked.path);
-      final destination = File(
-        p.join(
-          photoDirectory.path,
-          '${DateTime.now().microsecondsSinceEpoch}$extension',
-        ),
-      );
-      await File(picked.path).copy(destination.path);
-      final references = _lines(controller.text)..add(destination.path);
+      if (!dialogContext.mounted) return;
+      final references = _lines(controller.text)..add(destination);
       controller.text = references.join('\n');
       updateDialog(() {});
     } catch (error) {
@@ -1180,7 +1225,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     ),
                     if (pdfPath != null)
                       ListTile(
-                        title: const Text('Abrir PDF'),
+                        title: const Text(kIsWeb ? 'Baixar PDF' : 'Abrir PDF'),
                         onTap: () => _openReference(pdfPath!),
                         trailing: IconButton(
                           tooltip: 'Remover PDF',
@@ -1194,21 +1239,29 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         pdfPath == null ? 'Anexar PDF' : 'Trocar PDF',
                       ),
                       onPressed: () async {
-                        final picked = await FilePicker.pickFile(
-                          type: FileType.custom,
-                          allowedExtensions: ['pdf'],
-                        );
-                        final source = picked?.path;
-                        if (source == null || !context.mounted) return;
-                        final directory =
-                            await getApplicationDocumentsDirectory();
-                        final destination = p.join(
-                          directory.path,
-                          'receita-${DateTime.now().microsecondsSinceEpoch}.pdf',
-                        );
-                        await File(source).copy(destination);
-                        if (context.mounted) {
-                          setDialogState(() => pdfPath = destination);
+                        try {
+                          final picked = await FilePicker.pickFile(
+                            type: FileType.custom,
+                            allowedExtensions: ['pdf'],
+                          );
+                          if (picked == null || !context.mounted) return;
+                          final destination = await _attachments.write(
+                            await picked.readAsBytes(),
+                            'receita.pdf',
+                          );
+                          if (context.mounted) {
+                            setDialogState(() => pdfPath = destination);
+                          }
+                        } catch (error) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Não foi possível anexar o PDF: $error',
+                                ),
+                              ),
+                            );
+                          }
                         }
                       },
                     ),
@@ -1309,7 +1362,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     Align(
                       alignment: Alignment.centerLeft,
                       child: OutlinedButton.icon(
-                        onPressed: () => _pickPhoto(images, setDialogState),
+                        onPressed: () =>
+                            _pickPhoto(images, setDialogState, context),
                         icon: const Icon(Icons.add_photo_alternate_outlined),
                         label: const Text('Adicionar foto da galeria'),
                       ),
@@ -1325,6 +1379,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         prefixIcon: Icon(Icons.photo_library_outlined),
                       ),
                     ),
+                    if (kIsWeb)
+                      WebAttachmentGallery(
+                        controller: images,
+                        store: _attachments,
+                      ),
                   ],
                 ),
               ),
@@ -1484,7 +1543,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     Align(
                       alignment: Alignment.centerLeft,
                       child: OutlinedButton.icon(
-                        onPressed: () => _pickPhoto(images, setDialogState),
+                        onPressed: () =>
+                            _pickPhoto(images, setDialogState, context),
                         icon: const Icon(Icons.add_photo_alternate_outlined),
                         label: const Text('Adicionar imagem da galeria'),
                       ),

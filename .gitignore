@@ -21,3 +21,6 @@
 .idea/
 .vscode/
 *.iml
+
+# Vercel Flutter build cache
+/.vercel-flutter/

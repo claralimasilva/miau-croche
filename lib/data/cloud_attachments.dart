@@ -1,21 +1,12 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:crypto/crypto.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'attachment_store.dart';
 import 'backup_service.dart';
 import 'miau_cloud.dart';
 
 const cloudPayloadLimit = 4 * 1024 * 1024;
 const _prefix = 'miau-attachment:';
 final _name = RegExp(r'^[a-f0-9]{64}\.[a-z0-9]{1,8}$');
-
-bool _isUrl(String value) {
-  final uri = Uri.tryParse(value);
-  return uri != null &&
-      (uri.scheme == 'http' || uri.scheme == 'https') &&
-      uri.host.isNotEmpty;
-}
 
 Iterable<Map> _records(Map<String, dynamic> payload) sync* {
   final data = payload['data'] as Map;
@@ -43,38 +34,28 @@ Future<void> _remap(
 
 Future<Map<String, dynamic>> encodeCloudAttachments(
   Map<String, dynamic> payload, {
-  Directory? documents,
+  Object? documents,
+  AttachmentStore? store,
 }) async {
   final files = <String, String>{};
   var total = 0;
   await _remap(payload, (path) async {
-    if (_isUrl(path)) return path;
-    final file = File(path);
-    if (!await file.exists()) {
-      throw const CloudFailure('Um anexo local não foi encontrado.');
-    }
-    final root = documents ?? await getApplicationDocumentsDirectory();
-    final rootPath = await root.resolveSymbolicLinks();
-    final resolved = await file.resolveSymbolicLinks();
-    final relative = p.relative(resolved, from: rootPath);
-    final managed =
-        p.isWithin(p.join(rootPath, 'miau_croche', 'images'), resolved) ||
-        p.isWithin(p.join(rootPath, 'miau_croche', 'cloud'), resolved) ||
-        (p.dirname(relative) == '.' &&
-            RegExp(r'^receita-[0-9]+\.pdf$').hasMatch(relative));
-    if (!managed) {
+    if (isRemoteAttachment(path)) return path;
+    final attachments = store ?? AttachmentStore(documents: documents);
+    final List<int>? bytes;
+    try {
+      bytes = await attachments.read(path, maxBytes: cloudPayloadLimit);
+    } on UnmanagedAttachment {
       throw const CloudFailure(
         'Anexo externo ao app. Adicione-o novamente pela galeria ou seletor de PDF.',
       );
-    }
-    if (await file.length() > cloudPayloadLimit) {
+    } on AttachmentTooLarge {
       throw const CloudFailure('Anexo muito grande para o backup na nuvem.');
     }
-    final bytes = await file.readAsBytes();
-    final extension = p.extension(path).toLowerCase();
-    final safeExtension = RegExp(r'^\.[a-z0-9]{1,8}$').hasMatch(extension)
-        ? extension
-        : '.bin';
+    if (bytes == null) {
+      throw const CloudFailure('Um anexo local não foi encontrado.');
+    }
+    final safeExtension = safeAttachmentExtension(path);
     final key = '$_prefix${sha256.convert(bytes)}$safeExtension';
     if (!files.containsKey(key)) {
       final encoded = base64Encode(bytes);
@@ -102,7 +83,7 @@ void validateCloudAttachments(Map<String, dynamic> payload) {
       if (row['pdfPath'] is String) row['pdfPath'] as String,
     ];
     for (final ref in refs) {
-      if (_isUrl(ref)) continue;
+      if (isRemoteAttachment(ref)) continue;
       if (!ref.startsWith(_prefix)) {
         throw const CloudFailure('Referência de anexo não compatível.');
       }
@@ -119,22 +100,21 @@ void validateCloudAttachments(Map<String, dynamic> payload) {
 }
 
 Future<CrochetBackup> restoreCloudAttachments(
-  Map<String, dynamic> payload,
-) async {
+  Map<String, dynamic> payload, {
+  AttachmentStore store = const AttachmentStore(),
+}) async {
   validateCloudAttachments(payload);
   final copy = jsonDecode(jsonEncode(payload)) as Map<String, dynamic>;
   final files = copy['images'] as Map? ?? {};
   if (files.isNotEmpty) {
-    final documents = await getApplicationDocumentsDirectory();
-    final directory = Directory(p.join(documents.path, 'miau_croche', 'cloud'));
-    await directory.create(recursive: true);
+    final restored = <String, String>{};
     await _remap(copy, (ref) async {
-      if (_isUrl(ref)) return ref;
+      if (isRemoteAttachment(ref)) return ref;
+      final existing = restored[ref];
+      if (existing != null) return existing;
       final name = ref.substring(_prefix.length);
-      final file = File(p.join(directory.path, name));
       final bytes = base64Decode(files[ref] as String);
-      await file.writeAsBytes(bytes, flush: true);
-      return file.path;
+      return restored[ref] = await store.write(bytes, name, cloud: true);
     });
   }
   copy['images'] = <String, dynamic>{};

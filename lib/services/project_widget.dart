@@ -1,7 +1,7 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+
+import 'platform_support.dart';
 
 typedef WidgetProject = ({
   String? projectId,
@@ -24,7 +24,7 @@ class ProjectWidget {
   Future<void> initialize(
     void Function(String? projectId, String? counterId) onOpen,
   ) async {
-    if (!Platform.isAndroid) return;
+    if (!supportsAndroidServices) return;
 
     Future<void> readState() async {
       final state = await _call<Map<Object?, Object?>>('readState');
@@ -46,7 +46,7 @@ class ProjectWidget {
     List<WidgetProject> projects, {
     String? selectCounterId,
   }) async {
-    if (!Platform.isAndroid ||
+    if (!supportsAndroidServices ||
         (selectCounterId == null && listEquals(projects, _lastProjects))) {
       return;
     }
@@ -72,18 +72,19 @@ class ProjectWidget {
     });
   }
 
-  Future<Map<Object?, Object?>> readCounts() async => Platform.isAndroid
+  Future<Map<Object?, Object?>> readCounts() async => supportsAndroidServices
       ? await _call<Map<Object?, Object?>>('readCounts') ?? {}
       : {};
 
   Future<bool> openVideo(String url) async =>
-      Platform.isAndroid && (await _call<bool>('openVideo', url) ?? false);
+      supportsAndroidServices && (await _call<bool>('openVideo', url) ?? false);
 
   Future<bool> openThemeSettings() async =>
-      Platform.isAndroid && (await _call<bool>('openThemeSettings') ?? false);
+      supportsAndroidServices &&
+      (await _call<bool>('openThemeSettings') ?? false);
 
   Future<bool> requestPin() async =>
-      Platform.isAndroid && (await _call<bool>('requestPin') ?? false);
+      supportsAndroidServices && (await _call<bool>('requestPin') ?? false);
 
   Future<T?> _call<T>(String method, [Object? arguments]) async {
     try {
@@ -96,6 +97,6 @@ class ProjectWidget {
   }
 
   void dispose() {
-    if (Platform.isAndroid) _channel.setMethodCallHandler(null);
+    if (supportsAndroidServices) _channel.setMethodCallHandler(null);
   }
 }

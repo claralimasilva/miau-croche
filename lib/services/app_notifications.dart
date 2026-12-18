@@ -1,11 +1,12 @@
-import 'dart:io';
-
 import 'package:flutter/services.dart';
+
+import 'platform_support.dart';
 
 class AppNotifications {
   static const _channel = MethodChannel('com.clara.miaucroche/app');
 
   static Future<void> initialize() async {
+    if (!supportsAndroidServices) return;
     try {
       await _channel.invokeMethod<void>('initializeNotifications');
     } catch (_) {
@@ -17,7 +18,7 @@ class AppNotifications {
     String? sessionId,
     DateTime? alertTime,
   ) async {
-    if (!Platform.isAndroid) return;
+    if (!supportsAndroidServices) return;
     try {
       await _channel.invokeMethod<void>('syncSessionLimit', {
         'sessionId': sessionId,
@@ -31,6 +32,7 @@ class AppNotifications {
   }
 
   static Future<bool> canSchedulePreciseAlerts() async {
+    if (!supportsAndroidServices) return false;
     try {
       return await _channel.invokeMethod<bool>('canSchedulePreciseAlerts') ??
           true;
@@ -39,10 +41,13 @@ class AppNotifications {
     }
   }
 
-  static Future<void> openPreciseAlertSettings() =>
-      _channel.invokeMethod<void>('openPreciseAlertSettings');
+  static Future<void> openPreciseAlertSettings() async {
+    if (!supportsAndroidServices) return;
+    await _channel.invokeMethod<void>('openPreciseAlertSettings');
+  }
 
   static Future<bool> requestPermission() async {
+    if (!supportsAndroidServices) return false;
     try {
       return await _channel.invokeMethod<bool>(
             'requestNotificationPermission',
@@ -53,6 +58,8 @@ class AppNotifications {
     }
   }
 
-  static Future<void> showTestNotification() =>
-      _channel.invokeMethod<void>('showTestNotification');
+  static Future<void> showTestNotification() async {
+    if (!supportsAndroidServices) return;
+    await _channel.invokeMethod<void>('showTestNotification');
+  }
 }

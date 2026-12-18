@@ -1,12 +1,13 @@
 // ignore_for_file: deprecated_member_use
 
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../../services/app_notifications.dart';
 import '../../services/app_updater.dart';
 import '../../services/project_widget.dart';
+import '../../services/platform_support.dart';
+import '../centered_app_page.dart';
+import '../widget/pwa_install_help.dart';
 
 class AppSettingsScreen extends StatefulWidget {
   const AppSettingsScreen({super.key, this.cloudPanel});
@@ -31,7 +32,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   void initState() {
     super.initState();
     _packageInfo = PackageInfo.fromPlatform();
-    _check(silent: true);
+    if (supportsAndroidServices) _check(silent: true);
   }
 
   Future<void> _check({bool silent = false}) async {
@@ -146,77 +147,83 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) =>
+      CenteredAppPage(width: 760, child: _buildScaffold(context));
+
+  Widget _buildScaffold(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Configurações')),
     body: ListView(
       padding: const EdgeInsets.all(20),
       children: [
+        const CrocheInstallHelp(),
         if (widget.cloudPanel != null) widget.cloudPanel!,
-        const Text(
-          'Atualizações',
-          style: TextStyle(
-            fontFamily: 'Quicksand',
-            fontSize: 21,
-            fontWeight: FontWeight.w800,
+        if (supportsAndroidServices) ...[
+          const Text(
+            'Atualizações',
+            style: TextStyle(
+              fontFamily: 'Quicksand',
+              fontSize: 21,
+              fontWeight: FontWeight.w800,
+            ),
           ),
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'O aplicativo consulta um manifesto de versões, com verificação de integridade e sem interromper seu uso.',
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (_update == null)
-                  Text(
-                    _checking
-                        ? 'Verificando atualizações…'
-                        : _updateCheckFailed
-                        ? 'Não foi possível verificar a versão.'
-                        : 'Nenhuma atualização disponível.',
-                  )
-                else ...[
-                  Text(
-                    'Versão ${_update!.version}',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  if (_update!.notes.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(_update!.notes),
+          const SizedBox(height: 6),
+          const Text(
+            'O aplicativo consulta um manifesto de versões, com verificação de integridade e sem interromper seu uso.',
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_update == null)
+                    Text(
+                      _checking
+                          ? 'Verificando atualizações…'
+                          : _updateCheckFailed
+                          ? 'Não foi possível verificar a versão.'
+                          : 'Nenhuma atualização disponível.',
+                    )
+                  else ...[
+                    Text(
+                      'Versão ${_update!.version}',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    if (_update!.notes.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(_update!.notes),
+                    ],
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: _downloading ? null : _install,
+                      icon: const Icon(Icons.download_rounded),
+                      label: Text(
+                        _downloading ? 'Baixando…' : 'Baixar e instalar',
+                      ),
+                    ),
                   ],
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: _downloading ? null : _install,
-                    icon: const Icon(Icons.download_rounded),
+                  if (_downloading) ...[
+                    const SizedBox(height: 12),
+                    LinearProgressIndicator(
+                      value: _progress == 0 ? null : _progress,
+                    ),
+                    Text('${(_progress * 100).round()}%'),
+                  ],
+                  OutlinedButton.icon(
+                    onPressed: _checking || _downloading
+                        ? null
+                        : () => _check(),
+                    icon: const Icon(Icons.refresh),
                     label: Text(
-                      _downloading ? 'Baixando…' : 'Baixar e instalar',
+                      _checking ? 'Verificando…' : 'Verificar atualizações',
                     ),
                   ),
                 ],
-                if (_downloading) ...[
-                  const SizedBox(height: 12),
-                  LinearProgressIndicator(
-                    value: _progress == 0 ? null : _progress,
-                  ),
-                  Text('${(_progress * 100).round()}%'),
-                ],
-                OutlinedButton.icon(
-                  onPressed: _checking || _downloading ? null : () => _check(),
-                  icon: const Icon(Icons.refresh),
-                  label: Text(
-                    _checking ? 'Verificando…' : 'Verificar atualizações',
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 22),
-        if (Platform.isAndroid) ...[
+          const SizedBox(height: 22),
           Card(
             child: ListTile(
               leading: const Icon(Icons.palette_outlined),
@@ -236,41 +243,41 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
             ),
           ),
           const SizedBox(height: 22),
-        ],
-        const Text(
-          'Notificações',
-          style: TextStyle(
-            fontFamily: 'Quicksand',
-            fontSize: 21,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'O Miau Crochê usa um canal próprio com som e vibração. Você pode testar o alerta abaixo.',
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: ListTile(
-            leading: Icon(
-              Icons.notifications_active_outlined,
-              color: Theme.of(context).colorScheme.primary,
+          const Text(
+            'Notificações',
+            style: TextStyle(
+              fontFamily: 'Quicksand',
+              fontSize: 21,
+              fontWeight: FontWeight.w800,
             ),
-            title: const Text('Testar notificação'),
-            subtitle: const Text(
-              'O Android pode solicitar permissão para exibir notificações.',
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: _testNotification,
           ),
-        ),
-        if (_status != null) ...[const SizedBox(height: 12), Text(_status!)],
-        if (_error != null) ...[
+          const SizedBox(height: 6),
+          const Text(
+            'O Miau Crochê usa um canal próprio com som e vibração. Você pode testar o alerta abaixo.',
+          ),
           const SizedBox(height: 12),
-          Text(
-            _error!,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          Card(
+            child: ListTile(
+              leading: Icon(
+                Icons.notifications_active_outlined,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              title: const Text('Testar notificação'),
+              subtitle: const Text(
+                'O Android pode solicitar permissão para exibir notificações.',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _testNotification,
+            ),
           ),
+          if (_status != null) ...[const SizedBox(height: 12), Text(_status!)],
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
         ],
         const SizedBox(height: 22),
         const Text(
