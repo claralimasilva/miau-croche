@@ -56,7 +56,9 @@ Future<String> writeAttachment(
   if (await file.exists()) return file.path;
   final staging = await directory.createTemp('.stage-');
   try {
-    final stagedFile = await File(p.join(staging.path, 'attachment')).writeAsBytes(bytes, flush: true);
+    final stagedFile = await File(
+      p.join(staging.path, 'attachment'),
+    ).writeAsBytes(bytes, flush: true);
     await stagedFile.rename(file.path);
   } finally {
     await staging.delete(recursive: true);
