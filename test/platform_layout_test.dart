@@ -165,7 +165,7 @@ void main() {
     expect(inSidebar, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    final selected = tester.widget<NavigationRail>(rail).selectedIndex;
+    final selected = tester.widget<NavigationRail>(rail).selectedIndex!;
     expect(selected, isNot(1));
     expect(
       find.descendant(
