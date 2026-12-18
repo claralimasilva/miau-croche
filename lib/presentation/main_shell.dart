@@ -331,9 +331,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   Text(
                     'Miau Crochê · versão ${update.version}',
                     style: TextStyle(
-                      color: Theme.of(dialogContext)
-                          .colorScheme
-                          .onSurfaceVariant,
+                      color: Theme.of(
+                        dialogContext,
+                      ).colorScheme.onSurfaceVariant,
                       fontSize: 12,
                     ),
                   ),
@@ -351,8 +351,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 width: double.infinity,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: Theme.of(dialogContext).colorScheme.primaryContainer
-                      .withValues(alpha: 0.35),
+                  color: Theme.of(
+                    dialogContext,
+                  ).colorScheme.primaryContainer.withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: Column(
@@ -678,7 +679,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   onFinish: _state.finishSession,
                   onDelete: (id) => _confirmDelete(
                     title: 'Excluir sessão?',
-                    message: 'O tempo dessa sessão será removido do histórico e dos totais.',
+                    message:
+                        'O tempo dessa sessão será removido do histórico e dos totais.',
                     onConfirm: () => _state.removeSession(id),
                   ),
                 ),
@@ -1372,7 +1374,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       maxLines: 4,
                       decoration: const InputDecoration(
                         labelText: 'Fotos adicionadas (ou URLs)',
-                        helperText: 'Uma referência por linha. Fotos da galeria ficam salvas no app.',
+                        helperText:
+                            'Uma referência por linha. Fotos da galeria ficam salvas no app.',
                         prefixIcon: Icon(Icons.photo_library_outlined),
                       ),
                     ),
@@ -1522,7 +1525,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     TextFormField(
                       controller: gauge,
                       decoration: const InputDecoration(
-                        labelText: 'Amostra / tensão (ex.: 10 x 10 cm = 18 pb x 20 carr.)',
+                        labelText:
+                            'Amostra / tensão (ex.: 10 x 10 cm = 18 pb x 20 carr.)',
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -1551,7 +1555,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       maxLines: 4,
                       decoration: const InputDecoration(
                         labelText: 'Imagens adicionadas (ou URLs)',
-                        helperText: 'Uma referência por linha. Imagens da galeria ficam salvas no app.',
+                        helperText:
+                            'Uma referência por linha. Imagens da galeria ficam salvas no app.',
                       ),
                     ),
                     CheckboxListTile(
