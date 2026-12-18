@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'screens/app_settings_screen.dart';
 import 'screens/cloud_panel.dart';
 import '../services/app_notifications.dart';
@@ -330,9 +331,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   Text(
                     'Miau Crochê · versão ${update.version}',
                     style: TextStyle(
-                      color: Theme.of(
-                        dialogContext,
-                      ).colorScheme.onSurfaceVariant,
+                      color: Theme.of(dialogContext)
+                          .colorScheme
+                          .onSurfaceVariant,
                       fontSize: 12,
                     ),
                   ),
@@ -350,9 +351,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 width: double.infinity,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: Theme.of(
-                    dialogContext,
-                  ).colorScheme.primaryContainer.withValues(alpha: 0.35),
+                  color: Theme.of(dialogContext).colorScheme.primaryContainer
+                      .withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: Column(
@@ -490,12 +490,76 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) =>
-      CenteredAppPage(child: _buildScaffold(context));
+  static const _desktopNavMinWidth = 1050.0;
+  static const _destinations = [
+    (label: 'Início', icon: Icons.pets_outlined, selected: Icons.pets_rounded),
+    (
+      label: 'Contador',
+      icon: Icons.add_circle_outline_rounded,
+      selected: Icons.add_circle_rounded,
+    ),
+    (
+      label: 'Projetos',
+      icon: Icons.work_outline_rounded,
+      selected: Icons.work_rounded,
+    ),
+    (
+      label: 'Histórico',
+      icon: Icons.history_toggle_off_rounded,
+      selected: Icons.history_rounded,
+    ),
+    (
+      label: 'Receitas',
+      icon: Icons.menu_book_outlined,
+      selected: Icons.menu_book_rounded,
+    ),
+  ];
 
-  Widget _buildScaffold(BuildContext context) {
-    const titles = ['Início', 'Contador', 'Projetos', 'Histórico', 'Receitas'];
+  void _selectTab(int index) => setState(() => _tab = index);
+
+  @override
+  Widget build(BuildContext context) {
+    if (!kIsWeb) return CenteredAppPage(child: _buildScaffold(context));
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final sidebar = constraints.maxWidth >= _desktopNavMinWidth;
+        return ColoredBox(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: Row(
+            children: [
+              if (sidebar)
+                NavigationRail(
+                  extended: true,
+                  minExtendedWidth: 184,
+                  groupAlignment: -1,
+                  scrollable: true,
+                  selectedIndex: _tab,
+                  onDestinationSelected: _selectTab,
+                  destinations: [
+                    for (final destination in _destinations)
+                      NavigationRailDestination(
+                        icon: Icon(destination.icon),
+                        selectedIcon: Icon(destination.selected),
+                        label: Text(destination.label),
+                      ),
+                  ],
+                ),
+              if (sidebar) const VerticalDivider(width: 1),
+              Expanded(
+                // Keep the same scaffold and IndexedStack during resize.
+                key: const ValueKey('croche-workspace'),
+                child: CenteredAppPage(
+                  child: _buildScaffold(context, sidebar: sidebar),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context, {bool sidebar = false}) {
     final selectedCounterId = _selectedCounter?.id ?? '';
     return Scaffold(
       appBar: AppBar(
@@ -535,7 +599,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             ),
             const SizedBox(width: 10),
             Text(
-              titles[_tab],
+              _destinations[_tab].label,
               style: const TextStyle(fontWeight: FontWeight.w800),
             ),
           ],
@@ -614,8 +678,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   onFinish: _state.finishSession,
                   onDelete: (id) => _confirmDelete(
                     title: 'Excluir sessão?',
-                    message:
-                        'O tempo dessa sessão será removido do histórico e dos totais.',
+                    message: 'O tempo dessa sessão será removido do histórico e dos totais.',
                     onConfirm: () => _state.removeSession(id),
                   ),
                 ),
@@ -632,41 +695,24 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 ),
               ],
             ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (value) => setState(() => _tab = value),
-        indicatorShape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.pets_outlined),
-            selectedIcon: Icon(Icons.pets_rounded),
-            label: 'Início',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.add_circle_outline_rounded),
-            selectedIcon: Icon(Icons.add_circle_rounded),
-            label: 'Contador',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.work_outline_rounded),
-            selectedIcon: Icon(Icons.work_rounded),
-            label: 'Projetos',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.history_toggle_off_rounded),
-            selectedIcon: Icon(Icons.history_rounded),
-            label: 'Histórico',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.menu_book_outlined),
-            selectedIcon: Icon(Icons.menu_book_rounded),
-            label: 'Receitas',
-          ),
-        ],
-      ),
+      bottomNavigationBar: sidebar
+          ? null
+          : NavigationBar(
+              selectedIndex: _tab,
+              onDestinationSelected: _selectTab,
+              indicatorShape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+              destinations: [
+                for (final destination in _destinations)
+                  NavigationDestination(
+                    icon: Icon(destination.icon),
+                    selectedIcon: Icon(destination.selected),
+                    label: destination.label,
+                  ),
+              ],
+            ),
     );
   }
 
@@ -1326,8 +1372,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       maxLines: 4,
                       decoration: const InputDecoration(
                         labelText: 'Fotos adicionadas (ou URLs)',
-                        helperText:
-                            'Uma referência por linha. Fotos da galeria ficam salvas no app.',
+                        helperText: 'Uma referência por linha. Fotos da galeria ficam salvas no app.',
                         prefixIcon: Icon(Icons.photo_library_outlined),
                       ),
                     ),
@@ -1477,8 +1522,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     TextFormField(
                       controller: gauge,
                       decoration: const InputDecoration(
-                        labelText:
-                            'Amostra / tensão (ex.: 10 x 10 cm = 18 pb x 20 carr.)',
+                        labelText: 'Amostra / tensão (ex.: 10 x 10 cm = 18 pb x 20 carr.)',
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -1507,8 +1551,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       maxLines: 4,
                       decoration: const InputDecoration(
                         labelText: 'Imagens adicionadas (ou URLs)',
-                        helperText:
-                            'Uma referência por linha. Imagens da galeria ficam salvas no app.',
+                        helperText: 'Uma referência por linha. Imagens da galeria ficam salvas no app.',
                       ),
                     ),
                     CheckboxListTile(
