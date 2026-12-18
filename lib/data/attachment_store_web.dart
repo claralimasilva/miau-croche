@@ -12,14 +12,23 @@ const _prefix = 'miau-local:';
 final _reference = RegExp(r'^miau-local:[a-f0-9]{64}\.[a-z0-9]{1,8}$');
 const _storageError =
     'O navegador não conseguiu acessar o armazenamento de anexos.';
+const _storageTimeout =
+    'O navegador demorou demais para acessar o anexo. Tente novamente.';
+const _storageWait = Duration(seconds: 10);
 
 Future<web.IDBDatabase> _open() {
   final completer = Completer<web.IDBDatabase>();
   final request = web.window.indexedDB.open('miau-croche-files', 1);
+  final timeout = Timer(_storageWait, () {
+    if (!completer.isCompleted) {
+      completer.completeError(StateError(_storageTimeout));
+    }
+  });
   request.onupgradeneeded = ((web.Event _) {
     (request.result as web.IDBDatabase).createObjectStore(_bucket);
   }).toJS;
   request.onsuccess = ((web.Event _) {
+    timeout.cancel();
     final db = request.result as web.IDBDatabase;
     if (completer.isCompleted) {
       db.close();
@@ -28,6 +37,7 @@ Future<web.IDBDatabase> _open() {
     }
   }).toJS;
   request.onerror = request.onblocked = ((web.Event _) {
+    timeout.cancel();
     if (!completer.isCompleted) {
       completer.completeError(StateError(_storageError));
     }
@@ -45,12 +55,22 @@ Future<JSAny?> _access(
     final transaction = db.transaction(_bucket.toJS, mode);
     final request = operation(transaction.objectStore(_bucket));
     transaction.oncomplete = ((web.Event _) {
-      result.complete(request.result);
+      if (!result.isCompleted) result.complete(request.result);
     }).toJS;
     transaction.onabort = ((web.Event _) {
-      result.completeError(StateError(_storageError));
+      if (!result.isCompleted) result.completeError(StateError(_storageError));
     }).toJS;
-    return await result.future;
+    return await result.future.timeout(
+      _storageWait,
+      onTimeout: () {
+        try {
+          transaction.abort();
+        } catch (_) {
+          // The browser may already have settled the transaction.
+        }
+        throw StateError(_storageTimeout);
+      },
+    );
   } finally {
     db.close();
   }
@@ -69,11 +89,26 @@ Future<Uint8List?> readAttachment(
     (store) => store.get(reference.toJS),
   );
   if (result == null) return null;
-  final blob = result as web.Blob;
-  if (maxBytes != null && blob.size > maxBytes) {
-    throw const AttachmentTooLarge();
+  void checkLength(int length) {
+    if (maxBytes != null && length > maxBytes) {
+      throw const AttachmentTooLarge();
+    }
   }
-  final buffer = await blob.arrayBuffer().toDart;
+
+  if (result.isA<JSArrayBuffer>()) {
+    final buffer = (result as JSArrayBuffer).toDart;
+    checkLength(buffer.lengthInBytes);
+    return buffer.asUint8List();
+  }
+
+  // Previously persisted attachments are Blobs. Read them as-is; no migration
+  // or rewrite is needed, so the original reference remains valid.
+  final blob = result as web.Blob;
+  checkLength(blob.size);
+  final buffer = await blob.arrayBuffer().toDart.timeout(
+    _storageWait,
+    onTimeout: () => throw StateError(_storageTimeout),
+  );
   return buffer.toDart.asUint8List();
 }
 
@@ -84,8 +119,17 @@ Future<String> writeAttachment(
   Object? documents,
 }) async {
   final reference = '$_prefix${sha256.convert(bytes)}$extension';
-  final blob = web.Blob([bytes.toJS].toJS);
-  await _access('readwrite', (store) => store.put(blob, reference.toJS));
+  // Some WebKit configurations reject IndexedDB Blob storage. A plain
+  // ArrayBuffer is structured-cloneable without a browser filesystem Blob.
+  // Copy views so their backing buffer cannot include surrounding bytes.
+  final buffer =
+      (bytes.offsetInBytes == 0 &&
+                  bytes.lengthInBytes == bytes.buffer.lengthInBytes
+              ? bytes
+              : Uint8List.fromList(bytes))
+          .buffer
+          .toJS;
+  await _access('readwrite', (store) => store.put(buffer, reference.toJS));
   return reference;
 }
 
