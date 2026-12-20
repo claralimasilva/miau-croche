@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../domain/models.dart';
 import '../../services/app_notifications.dart';
+import '../../services/platform_support.dart';
 import '../widgets.dart';
 
 class CounterScreen extends StatelessWidget {
@@ -103,9 +104,13 @@ class CounterScreen extends StatelessWidget {
     if (result == null || !context.mounted) return;
 
     final minutes = int.tryParse(result);
-    if (minutes != null) await AppNotifications.requestPermission();
+    if (minutes != null && supportsAndroidServices) {
+      await AppNotifications.requestPermission();
+    }
     await onSetMaximumMinutes(minutes);
-    if (minutes == null || await AppNotifications.canSchedulePreciseAlerts()) {
+    if (!supportsAndroidServices ||
+        minutes == null ||
+        await AppNotifications.canSchedulePreciseAlerts()) {
       return;
     }
     if (!context.mounted) return;

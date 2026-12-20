@@ -21,7 +21,7 @@ class ProjectsScreen extends StatefulWidget {
   final List<CrochetRecipe> recipes;
   final VoidCallback onAdd;
   final ValueChanged<CrochetProject> onEdit;
-  final ValueChanged<CrochetProject> onWidget;
+  final ValueChanged<CrochetProject>? onWidget;
   final ValueChanged<CrochetProject> onCounter;
   final ValueChanged<String> onReference;
   final ValueChanged<String> onDelete;
@@ -133,7 +133,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                 trailing: PopupMenuButton<String>(
                   onSelected: (value) {
                     if (value == 'edit') widget.onEdit(project);
-                    if (value == 'widget') widget.onWidget(project);
+                    if (value == 'widget') widget.onWidget?.call(project);
                     if (value == 'counter') widget.onCounter(project);
                     if (value == 'video') widget.onReference(project.videoUrl!);
                     if (value == 'pdf') widget.onReference(project.pdfPath!);
@@ -144,10 +144,11 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                       value: 'counter',
                       child: Text('Abrir contador'),
                     ),
-                    const PopupMenuItem(
-                      value: 'widget',
-                      child: Text('Usar no widget'),
-                    ),
+                    if (widget.onWidget != null)
+                      const PopupMenuItem(
+                        value: 'widget',
+                        child: Text('Usar no widget'),
+                      ),
                     if (project.videoUrl != null)
                       const PopupMenuItem(
                         value: 'video',

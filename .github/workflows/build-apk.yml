@@ -10,9 +10,29 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  release-decision:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    outputs:
+      build: ${{ steps.decision.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Classify the entire push
+        id: decision
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: python3 scripts/android_release_policy.py
   build:
+    needs: release-decision
     name: Build release APK
-    if: github.ref == 'refs/heads/main'
+    # An unavailable decision must not suppress an otherwise eligible build.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.release-decision.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
