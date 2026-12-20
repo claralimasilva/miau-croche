@@ -1,0 +1,17 @@
+name: Miau SDK quality pilot
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/miau-sdk-quality-pilot.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  sdk-quality:
+    uses: claralimasilva/miau-sdk/.github/workflows/flutter-quality.yml@b6b47f2f36482f2f47220d58920b071dac1a0774
+    with:
+      flutter_version: '3.50.3'
+      enforce_lockfile: false
