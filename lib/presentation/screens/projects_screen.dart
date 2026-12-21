@@ -9,6 +9,7 @@ class ProjectsScreen extends StatefulWidget {
     required this.projects,
     required this.recipes,
     required this.onAdd,
+    required this.onOpen,
     required this.onEdit,
     required this.onWidget,
     required this.onCounter,
@@ -20,6 +21,7 @@ class ProjectsScreen extends StatefulWidget {
   final List<CrochetProject> projects;
   final List<CrochetRecipe> recipes;
   final VoidCallback onAdd;
+  final ValueChanged<CrochetProject> onOpen;
   final ValueChanged<CrochetProject> onEdit;
   final ValueChanged<CrochetProject>? onWidget;
   final ValueChanged<CrochetProject> onCounter;
@@ -166,7 +168,7 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                     ),
                   ],
                 ),
-                onTap: () => widget.onEdit(project),
+                onTap: () => widget.onOpen(project),
               ),
             );
           }),
