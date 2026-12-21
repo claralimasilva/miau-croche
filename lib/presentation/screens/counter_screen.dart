@@ -582,10 +582,7 @@ class CounterScreen extends StatelessWidget {
 }
 
 class _GoalProgress extends StatelessWidget {
-  const _GoalProgress({
-    required this.label,
-    required this.progress,
-  });
+  const _GoalProgress({required this.label, required this.progress});
   final String label;
   final double progress;
 
