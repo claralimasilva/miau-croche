@@ -624,6 +624,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   Widget _buildScaffold(BuildContext context, {bool sidebar = false}) {
     final selectedCounterId = _selectedCounter?.id ?? '';
+    final counterProject = _findProject(_selectedCounter?.projectId);
+    final counterRecipe = _state.recipes
+        .where((recipe) => recipe.id == counterProject?.recipeId)
+        .firstOrNull;
     return Scaffold(
       appBar: AppBar(
         actions: [
@@ -724,7 +728,25 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       _state.adjustCounter(selectedCounterId, rowsDelta: -1),
                   onUpdateGoal: _state.updateCounterGoal,
                   onResetMeasure: _state.resetCounterMeasure,
-                  onUndo: () => _state.undoCounter(selectedCounterId),
+                  onUndoStitch:
+                      _state.canUndoCounterMeasure(selectedCounterId, true)
+                      ? () => _state.undoCounterMeasure(selectedCounterId, true)
+                      : null,
+                  onUndoRow:
+                      _state.canUndoCounterMeasure(selectedCounterId, false)
+                      ? () =>
+                            _state.undoCounterMeasure(selectedCounterId, false)
+                      : null,
+                  projectReferenceLabel: counterRecipe != null
+                      ? 'Ver receita'
+                      : counterProject != null
+                      ? 'Ver projeto'
+                      : null,
+                  onOpenProjectReference: counterRecipe != null
+                      ? () => _openRecipeDetails(counterRecipe)
+                      : counterProject != null
+                      ? () => _openProjectDetails(counterProject)
+                      : null,
                   onToggleTimer: () => _state.toggleTimer(
                     projectId: _state.counters
                         .firstWhere((item) => item.id == selectedCounterId)

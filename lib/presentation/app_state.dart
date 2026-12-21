@@ -23,7 +23,7 @@ class CrochetAppState extends ChangeNotifier {
   int? get sessionMaximumMinutes => activeSession == null
       ? _nextSessionMaximumMinutes
       : activeSession!.maximumMinutes;
-  final Map<String, List<CrochetCounter>> _counterUndo = {};
+  final Map<(String, bool), List<int>> _counterUndo = {};
   bool isLoaded = false;
   bool get isRunning => activeSession?.isRunning ?? false;
   bool get isPaused => activeSession?.isPaused ?? false;
@@ -159,7 +159,7 @@ class CrochetAppState extends ChangeNotifier {
       throw StateError('Mantenha pelo menos um contador.');
     }
     counters = counters.where((item) => item.id != id).toList();
-    _counterUndo.remove(id);
+    _clearCounterHistory(id);
     await _persistCounterChanges();
   }
 
@@ -175,7 +175,15 @@ class CrochetAppState extends ChangeNotifier {
       stitches: (current.stitches + stitchesDelta).clamp(0, 999999).toInt(),
       rows: (current.rows + rowsDelta).clamp(0, 999999).toInt(),
     );
-    _rememberCounterValue(current);
+    if (next.stitches == current.stitches && next.rows == current.rows) {
+      return false;
+    }
+    if (next.stitches != current.stitches) {
+      _rememberCounterValue(id, true, current.stitches);
+    }
+    if (next.rows != current.rows) {
+      _rememberCounterValue(id, false, current.rows);
+    }
     counters = [...counters]..[index] = next;
     await _persistCounterChanges();
     final crossedStitches = _crossedGoal(
@@ -190,14 +198,19 @@ class CrochetAppState extends ChangeNotifier {
   bool _crossedGoal(int before, int after, int? target) =>
       target != null && target > 0 && before < target && after >= target;
 
-  void _rememberCounterValue(CrochetCounter current) {
-    final history = _counterUndo.putIfAbsent(
-      current.id,
-      () => <CrochetCounter>[],
-    );
-    history.add(current);
+  void _rememberCounterValue(String id, bool isStitches, int value) {
+    final history = _counterUndo.putIfAbsent((id, isStitches), () => <int>[]);
+    history.add(value);
     if (history.length > 50) history.removeAt(0);
   }
+
+  void _clearCounterHistory(String id) {
+    _counterUndo.remove((id, true));
+    _counterUndo.remove((id, false));
+  }
+
+  bool canUndoCounterMeasure(String id, bool isStitches) =>
+      _counterUndo[(id, isStitches)]?.isNotEmpty ?? false;
 
   Future<void> updateCounterGoal(
     String id,
@@ -228,7 +241,11 @@ class CrochetAppState extends ChangeNotifier {
     if (index < 0) return;
     final current = counters[index];
     if ((isStitches ? current.stitches : current.rows) == 0) return;
-    _rememberCounterValue(current);
+    _rememberCounterValue(
+      id,
+      isStitches,
+      isStitches ? current.stitches : current.rows,
+    );
     counters = [...counters]
       ..[index] = isStitches
           ? current.copyWith(stitches: 0)
@@ -236,22 +253,17 @@ class CrochetAppState extends ChangeNotifier {
     await _persistCounterChanges();
   }
 
-  Future<void> undoCounter(String id) async {
-    final history = _counterUndo[id];
-    if (history == null || history.isEmpty) {
-      return;
-    }
-    final previous = history.removeLast();
+  Future<void> undoCounterMeasure(String id, bool isStitches) async {
+    final history = _counterUndo[(id, isStitches)];
+    if (history == null || history.isEmpty) return;
     final index = counters.indexWhere((item) => item.id == id);
-    if (index < 0) {
-      return;
-    }
+    if (index < 0) return;
     final current = counters[index];
+    final previous = history.removeLast();
     counters = [...counters]
-      ..[index] = current.copyWith(
-        stitches: previous.stitches,
-        rows: previous.rows,
-      );
+      ..[index] = isStitches
+          ? current.copyWith(stitches: previous)
+          : current.copyWith(rows: previous);
     await _persistCounterChanges();
   }
 
@@ -261,7 +273,9 @@ class CrochetAppState extends ChangeNotifier {
       return;
     }
     final current = counters[index];
-    _rememberCounterValue(current);
+    if (current.stitches == 0 && current.rows == 0) return;
+    if (current.stitches > 0) _rememberCounterValue(id, true, current.stitches);
+    if (current.rows > 0) _rememberCounterValue(id, false, current.rows);
     counters = [...counters]..[index] = current.copyWith(stitches: 0, rows: 0);
     await _persistCounterChanges();
   }
@@ -480,7 +494,7 @@ class CrochetAppState extends ChangeNotifier {
         widgetStitches: stitches,
         widgetRows: rows,
       );
-    _counterUndo.remove(id);
+    _clearCounterHistory(id);
     await _persistCounterChanges();
   }
 

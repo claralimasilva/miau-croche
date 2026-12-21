@@ -1,5 +1,6 @@
 # Em desenvolvimento — Conta Miau
 
+- Nos quadrinhos do contador, desfaça Pontos ou Carreiras separadamente. O topo abre a receita vinculada ou os detalhes do projeto.
 - Em Projetos e Receitas, toque no card para ler os detalhes e abrir os anexos sem entrar na edição. **Editar** e **Abrir no contador** têm ações separadas.
 - A tela de Contadores ficou mais enxuta, sem a frase de apresentação repetida.
 

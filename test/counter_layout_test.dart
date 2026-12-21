@@ -93,7 +93,8 @@ void main() {
                   }
                 });
               },
-              onUndo: () {},
+              onUndoStitch: () {},
+              onUndoRow: () {},
               onToggleTimer: () {},
               onReset: () {},
             ),
@@ -117,12 +118,13 @@ void main() {
   ) async {
     await openCounter(tester, const Size(390, 640), showGoals: true);
 
+    expect(find.text('Desfazer última ação'), findsNothing);
     final stitches = tester.getRect(counterFor('Pontos'));
     final rows = tester.getRect(counterFor('Carreiras'));
     expect(stitches.right, lessThanOrEqualTo(rows.left));
     expect(stitches.top, rows.top);
     for (final title in ['Pontos', 'Carreiras']) {
-      for (final icon in [Icons.add, Icons.remove]) {
+      for (final icon in [Icons.add, Icons.remove, Icons.undo_rounded]) {
         final button = action(title, icon);
         expect(button.hitTestable(), findsOneWidget);
         final size = tester.getSize(button);

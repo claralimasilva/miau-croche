@@ -26,7 +26,10 @@ class CounterScreen extends StatelessWidget {
     required this.onDecrementStitch,
     required this.onIncrementRow,
     required this.onDecrementRow,
-    required this.onUndo,
+    this.onUndoStitch,
+    this.onUndoRow,
+    this.onOpenProjectReference,
+    this.projectReferenceLabel,
     this.onUpdateGoal,
     this.onResetMeasure,
     required this.onToggleTimer,
@@ -50,7 +53,10 @@ class CounterScreen extends StatelessWidget {
   final VoidCallback onDecrementStitch;
   final Future<bool> Function() onIncrementRow;
   final VoidCallback onDecrementRow;
-  final VoidCallback onUndo;
+  final VoidCallback? onUndoStitch;
+  final VoidCallback? onUndoRow;
+  final VoidCallback? onOpenProjectReference;
+  final String? projectReferenceLabel;
   final Future<void> Function(String, bool, int?)? onUpdateGoal;
   final Future<void> Function(String, bool)? onResetMeasure;
   final VoidCallback onToggleTimer;
@@ -374,12 +380,25 @@ class CounterScreen extends StatelessWidget {
         if (project != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              'Projeto: ${project.name}',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.primary,
-                fontWeight: FontWeight.w700,
-              ),
+            child: Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  'Projeto: ${project.name}',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (onOpenProjectReference != null &&
+                    projectReferenceLabel != null)
+                  TextButton.icon(
+                    onPressed: onOpenProjectReference,
+                    icon: const Icon(Icons.menu_book_outlined),
+                    label: Text(projectReferenceLabel!),
+                  ),
+              ],
             ),
           ),
         const SizedBox(height: 16),
@@ -416,6 +435,7 @@ class CounterScreen extends StatelessWidget {
                       ? null
                       : () => _editGoal(context, selected, true),
                   onDecrement: onDecrementStitch,
+                  onUndo: onUndoStitch,
                 ),
                 if (stitchProgress != null)
                   _GoalProgress(
@@ -438,6 +458,7 @@ class CounterScreen extends StatelessWidget {
                       ? null
                       : () => _editGoal(context, selected, false),
                   onDecrement: onDecrementRow,
+                  onUndo: onUndoRow,
                 ),
                 if (rowProgress != null)
                   _GoalProgress(
@@ -459,14 +480,6 @@ class CounterScreen extends StatelessWidget {
                     children: [stitches, const SizedBox(height: 14), rows],
                   );
           },
-        ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton.icon(
-            onPressed: onUndo,
-            icon: const Icon(Icons.undo_rounded),
-            label: const Text('Desfazer última ação'),
-          ),
         ),
         Card(
           child: Padding(

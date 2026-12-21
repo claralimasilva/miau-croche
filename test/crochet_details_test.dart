@@ -144,6 +144,40 @@ void main() {
       (await repo.load()).counters.any((c) => c.projectId == 'project'),
       isTrue,
     );
+    expect(find.text('Desfazer última ação'), findsNothing);
+    expect(find.text('Ver projeto'), findsNothing);
+
+    final undoStitches = find.byWidgetPredicate(
+      (widget) => widget is IconButton && widget.tooltip == 'Desfazer pontos',
+    );
+
+    Future<void> pressCounter(String label) async {
+      await tester.tap(find.byTooltip(label));
+      await tester.pumpAndSettle();
+    }
+
+    expect(tester.widget<IconButton>(undoStitches).onPressed, isNull);
+    await pressCounter('Aumentar pontos');
+    await pressCounter('Aumentar carreiras');
+    await pressCounter('Aumentar pontos');
+    await pressCounter('Desfazer carreiras');
+    var saved = (await repo.load()).counters.firstWhere(
+      (c) => c.projectId == 'project',
+    );
+    expect((saved.stitches, saved.rows), (2, 0));
+    await pressCounter('Desfazer pontos');
+    saved = (await repo.load()).counters.firstWhere(
+      (c) => c.projectId == 'project',
+    );
+    expect((saved.stitches, saved.rows), (1, 0));
+
+    await tester.tap(find.text('Ver receita'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CrochetRecipeDetails), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Projeto: Projeto de teste'), findsOneWidget);
+    expect(tester.widget<IconButton>(undoStitches).onPressed, isNotNull);
     await tester.tap(
       find.descendant(
         of: find.byType(NavigationBar),
@@ -157,5 +191,42 @@ void main() {
     expect(find.text('Editar receita'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
+  });
+  testWidgets('unlinked counter opens own project references and returns', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(600, 1300));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    SharedPreferences.setMockInitialValues({});
+    final repo = LocalCrochetRepository();
+    await repo.saveProjects([
+      CrochetProject(
+        id: 'video-project',
+        name: 'Xale',
+        createdAt: DateTime(2026),
+        videoUrl: _video,
+      ),
+    ]);
+    await tester.pumpWidget(const MiauCrocheApp());
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Projetos'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xale'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Abrir no contador'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ver receita'), findsNothing);
+    await tester.tap(find.text('Ver projeto'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CrochetProjectDetails), findsOneWidget);
+    expect(find.text('Abrir vídeo'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Projeto: Xale'), findsOneWidget);
   });
 }
