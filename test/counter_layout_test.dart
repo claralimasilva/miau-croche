@@ -1,10 +1,21 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:miau_croche/domain/models.dart';
 import 'package:miau_croche/presentation/screens/counter_screen.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    for (final family in ['Quicksand', 'Nunito']) {
+      final loader = FontLoader(family)
+        ..addFont(rootBundle.load('assets/fonts/$family.ttf'));
+      await loader.load();
+    }
+  });
+
   Future<void> openCounter(
     WidgetTester tester,
     Size size, {
@@ -23,7 +34,7 @@ void main() {
     int? rowGoal = showGoals ? 56 : null;
     await tester.pumpWidget(
       MaterialApp(
-        theme: ThemeData.dark(),
+        theme: ThemeData(brightness: Brightness.dark, fontFamily: 'Nunito'),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(
             context,
