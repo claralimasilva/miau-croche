@@ -238,35 +238,77 @@ class CounterScreen extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 16),
-        CounterCard(
-          title: 'Pontos',
-          value: selected.stitches,
-          icon: Icons.grid_4x4_rounded,
-          onIncrement: onIncrementStitch,
-          onDecrement: onDecrementStitch,
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const gap = 8.0;
+            final halfWidth = (constraints.maxWidth - gap) / 2;
+            final sideBySide =
+                halfWidth >=
+                    CounterCard.compactWidth(
+                      context,
+                      'Pontos',
+                      selected.stitches,
+                    ) &&
+                halfWidth >=
+                    CounterCard.compactWidth(
+                      context,
+                      'Carreiras',
+                      selected.rows,
+                    );
+            final stitches = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                CounterCard(
+                  title: 'Pontos',
+                  value: selected.stitches,
+                  icon: Icons.grid_4x4_rounded,
+                  compact: sideBySide,
+                  onIncrement: onIncrementStitch,
+                  onDecrement: onDecrementStitch,
+                ),
+                if (stitchProgress != null)
+                  _GoalProgress(
+                    label: 'Meta de pontos',
+                    value: selected.stitches,
+                    target: selected.targetStitches!,
+                    progress: stitchProgress,
+                  ),
+              ],
+            );
+            final rows = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                CounterCard(
+                  title: 'Carreiras',
+                  value: selected.rows,
+                  icon: Icons.layers_outlined,
+                  compact: sideBySide,
+                  onIncrement: onIncrementRow,
+                  onDecrement: onDecrementRow,
+                ),
+                if (rowProgress != null)
+                  _GoalProgress(
+                    label: 'Meta de carreiras',
+                    value: selected.rows,
+                    target: selected.targetRows!,
+                    progress: rowProgress,
+                  ),
+              ],
+            );
+            return sideBySide
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: stitches),
+                      const SizedBox(width: gap),
+                      Expanded(child: rows),
+                    ],
+                  )
+                : Column(
+                    children: [stitches, const SizedBox(height: 14), rows],
+                  );
+          },
         ),
-        if (stitchProgress != null)
-          _GoalProgress(
-            label: 'Meta de pontos',
-            value: selected.stitches,
-            target: selected.targetStitches!,
-            progress: stitchProgress,
-          ),
-        const SizedBox(height: 14),
-        CounterCard(
-          title: 'Carreiras',
-          value: selected.rows,
-          icon: Icons.layers_outlined,
-          onIncrement: onIncrementRow,
-          onDecrement: onDecrementRow,
-        ),
-        if (rowProgress != null)
-          _GoalProgress(
-            label: 'Meta de carreiras',
-            value: selected.rows,
-            target: selected.targetRows!,
-            progress: rowProgress,
-          ),
         Align(
           alignment: Alignment.centerRight,
           child: TextButton.icon(
@@ -404,12 +446,17 @@ class _GoalProgress extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-            Text('$value / $target'),
-          ],
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
+            runSpacing: 2,
+            children: [
+              Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+              Text('$value / $target'),
+            ],
+          ),
         ),
         const SizedBox(height: 6),
         ClipRRect(

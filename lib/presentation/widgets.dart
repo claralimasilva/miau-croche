@@ -65,6 +65,7 @@ class CounterCard extends StatelessWidget {
     required this.icon,
     required this.onIncrement,
     required this.onDecrement,
+    this.compact = false,
     super.key,
   });
 
@@ -73,11 +74,57 @@ class CounterCard extends StatelessWidget {
   final IconData icon;
   final VoidCallback onIncrement;
   final VoidCallback onDecrement;
+  final bool compact;
+
+  static const titleStyle = TextStyle(
+    fontFamily: 'Quicksand',
+    fontWeight: FontWeight.w700,
+    fontSize: 17,
+  );
+  static const valueStyle = TextStyle(
+    fontSize: 52,
+    fontWeight: FontWeight.w800,
+  );
+  static const compactPadding = EdgeInsets.symmetric(
+    horizontal: 8,
+    vertical: 12,
+  );
+  static const compactButtonGap = 12.0;
+
+  static double compactWidth(BuildContext context, String title, int value) {
+    double measure(String text, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    final titleWidth = measure(title, titleStyle) + 32;
+    final valueWidth = measure('$value', valueStyle);
+    // Leave room for two 48 dp touch areas and the spacing between them.
+    const buttonsWidth = 2 * kMinInteractiveDimension + compactButtonGap;
+    final contentWidth = [
+      titleWidth,
+      valueWidth,
+      buttonsWidth,
+    ].reduce((a, b) => a > b ? a : b);
+    final margin = CardTheme.of(context).margin ?? const EdgeInsets.all(4);
+    return (contentWidth + compactPadding.horizontal + margin.horizontal)
+        .ceilToDouble();
+  }
 
   @override
   Widget build(BuildContext context) => Card(
     child: Padding(
-      padding: const EdgeInsets.all(18),
+      padding: compact ? compactPadding : const EdgeInsets.all(18),
       child: Column(
         children: [
           Row(
@@ -85,21 +132,11 @@ class CounterCard extends StatelessWidget {
             children: [
               Icon(icon, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontFamily: 'Quicksand',
-                  fontWeight: FontWeight.w700,
-                  fontSize: 17,
-                ),
-              ),
+              Flexible(child: Text(title, style: titleStyle)),
             ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            '$value',
-            style: const TextStyle(fontSize: 52, fontWeight: FontWeight.w800),
-          ),
+          SizedBox(height: compact ? 8 : 12),
+          Text('$value', style: valueStyle),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -108,7 +145,7 @@ class CounterCard extends StatelessWidget {
                 onPressed: onDecrement,
                 icon: const Icon(Icons.remove),
               ),
-              const SizedBox(width: 24),
+              SizedBox(width: compact ? compactButtonGap : 24),
               IconButton.filled(
                 onPressed: onIncrement,
                 icon: const Icon(Icons.add),
