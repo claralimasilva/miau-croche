@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'screens/app_settings_screen.dart';
+import 'screens/crochet_details_screen.dart';
 import 'screens/cloud_panel.dart';
 import '../services/app_notifications.dart';
 import '../services/app_updater.dart';
@@ -273,6 +274,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Future<void> _openReference(String reference) async {
+    if (isRemoteAttachment(reference) &&
+        safeCrochetWebReference(reference) == null) {
+      return;
+    }
     var opened = false;
     try {
       opened = !kIsWeb && isRemoteAttachment(reference)
@@ -286,6 +291,63 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (!mounted || opened) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Não foi possível abrir a referência.')),
+    );
+  }
+
+  void _openProjectDetails(CrochetProject original) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (routeContext) => AnimatedBuilder(
+          animation: _state,
+          builder: (_, _) {
+            final project = _findProject(original.id);
+            if (project == null) {
+              return const CrochetDetailsUnavailable(label: 'Projeto');
+            }
+            final recipe = _state.recipes
+                .where((item) => item.id == project.recipeId)
+                .firstOrNull;
+            return CrochetProjectDetails(
+              project: project,
+              recipe: recipe,
+              store: _attachments,
+              onEdit: () => _editProject(project),
+              onCounter: () {
+                Navigator.of(routeContext).pop();
+                unawaited(_openProjectCounter(project));
+              },
+              onRecipe: recipe == null
+                  ? null
+                  : () => _openRecipeDetails(recipe),
+              onReference: _openReference,
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  void _openRecipeDetails(CrochetRecipe original) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => AnimatedBuilder(
+          animation: _state,
+          builder: (_, _) {
+            final recipe = _state.recipes
+                .where((item) => item.id == original.id)
+                .firstOrNull;
+            if (recipe == null) {
+              return const CrochetDetailsUnavailable(label: 'Receita');
+            }
+            return CrochetRecipeDetails(
+              recipe: recipe,
+              store: _attachments,
+              onEdit: () => _editRecipe(recipe),
+              onReference: _openReference,
+            );
+          },
+        ),
+      ),
     );
   }
 
@@ -674,6 +736,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   projects: _state.projects,
                   recipes: _state.recipes,
                   onAdd: () => _editProject(),
+                  onOpen: _openProjectDetails,
                   onEdit: _editProject,
                   onCounter: _openProjectCounter,
                   onWidget: supportsAndroidServices ? _setWidgetProject : null,
@@ -705,6 +768,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 RecipesScreen(
                   recipes: _state.recipes,
                   onAdd: () => _editRecipe(),
+                  onOpen: _openRecipeDetails,
                   onEdit: _editRecipe,
                   onDelete: (id) => _confirmDelete(
                     title: 'Excluir receita?',
@@ -1175,6 +1239,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
+  Future<bool?> _showDetailsEditor({required WidgetBuilder builder}) async {
+    final route = DialogRoute<bool>(context: context, builder: builder);
+    final result = await Navigator.of(context, rootNavigator: true).push(route);
+    // The form still uses its text controllers during the exit animation.
+    await route.completed;
+    return result;
+  }
+
   Future<void> _editProject([CrochetProject? existing]) async {
     final name = TextEditingController(text: existing?.name ?? '');
     final description = TextEditingController(
@@ -1191,8 +1263,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     var targetDate = existing?.targetDate;
     final formKey = GlobalKey<FormState>();
 
-    final result = await showDialog<bool>(
-      context: context,
+    final result = await _showDetailsEditor(
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: Text(existing == null ? 'Novo projeto' : 'Editar projeto'),
@@ -1401,6 +1472,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       WebAttachmentGallery(
                         controller: images,
                         store: _attachments,
+                        onReference: _openReference,
                       ),
                   ],
                 ),
@@ -1475,8 +1547,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     var favorite = existing?.isFavorite ?? false;
     final formKey = GlobalKey<FormState>();
 
-    final result = await showDialog<bool>(
-      context: context,
+    final result = await _showDetailsEditor(
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: Text(existing == null ? 'Nova receita' : 'Editar receita'),

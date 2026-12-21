@@ -331,8 +331,6 @@ class CounterScreen extends StatelessWidget {
             fontWeight: FontWeight.w800,
           ),
         ),
-        const SizedBox(height: 6),
-        const Text('Crie contadores independentes para cada peça ou etapa.'),
         const SizedBox(height: 16),
         Row(
           children: [

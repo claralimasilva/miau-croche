@@ -1,5 +1,8 @@
 # Em desenvolvimento — Conta Miau
 
+- Em Projetos e Receitas, toque no card para ler os detalhes e abrir os anexos sem entrar na edição. **Editar** e **Abrir no contador** têm ações separadas.
+- A tela de Contadores ficou mais enxuta, sem a frase de apresentação repetida.
+
 - Nova seção opcional Conta e backup para guardar e reconciliar dados sem somar contadores em conflito.
 - Backup manual (padrão) ou periódico a cada 7, 14 ou 30 dias, de registros e anexos pequenos (até 4 MB no JSON total), com verificação de integridade.
 - Cronômetros ativos adiam a sincronização; conflitos e restauração permanecem manuais.

@@ -8,6 +8,7 @@ class RecipesScreen extends StatefulWidget {
   const RecipesScreen({
     required this.recipes,
     required this.onAdd,
+    required this.onOpen,
     required this.onEdit,
     required this.onDelete,
     required this.onFavorite,
@@ -16,6 +17,7 @@ class RecipesScreen extends StatefulWidget {
 
   final List<CrochetRecipe> recipes;
   final VoidCallback onAdd;
+  final ValueChanged<CrochetRecipe> onOpen;
   final ValueChanged<CrochetRecipe> onEdit;
   final ValueChanged<String> onDelete;
   final ValueChanged<CrochetRecipe> onFavorite;
@@ -157,7 +159,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
                     ),
                   ],
                 ),
-                onTap: () => widget.onEdit(recipe),
+                onTap: () => widget.onOpen(recipe),
               ),
             ),
           ),
