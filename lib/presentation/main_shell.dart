@@ -1121,8 +1121,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final targetRows = TextEditingController();
     String? projectId;
     final formKey = GlobalKey<FormState>();
-    final saved = await showDialog<bool>(
-      context: context,
+    final saved = await _showDetailsEditor(
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('Novo contador'),
