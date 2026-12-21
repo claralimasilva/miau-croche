@@ -65,6 +65,7 @@ class CounterCard extends StatelessWidget {
     required this.icon,
     required this.onIncrement,
     required this.onDecrement,
+    this.onUndo,
     this.compact = false,
     this.onEditGoal,
     this.goal,
@@ -76,6 +77,7 @@ class CounterCard extends StatelessWidget {
   final IconData icon;
   final VoidCallback onIncrement;
   final VoidCallback onDecrement;
+  final VoidCallback? onUndo;
   final bool compact;
   final VoidCallback? onEditGoal;
   final int? goal;
@@ -90,10 +92,10 @@ class CounterCard extends StatelessWidget {
     fontWeight: FontWeight.w800,
   );
   static const compactPadding = EdgeInsets.symmetric(
-    horizontal: 8,
+    horizontal: 6,
     vertical: 12,
   );
-  static const compactButtonGap = 12.0;
+  static const compactButtonGap = 2.0;
 
   static const _goalStyle = TextStyle(
     fontSize: 18,
@@ -127,8 +129,8 @@ class CounterCard extends StatelessWidget {
   ) {
     final titleWidth = _measure(context, title, titleStyle) + 32;
     final valueWidth = _countWidth(context, value, goal);
-    // Leave room for two 48 dp touch areas and the spacing between them.
-    const buttonsWidth = 2 * kMinInteractiveDimension + compactButtonGap;
+    // Leave room for all three 48 dp controls and the spacing between them.
+    const buttonsWidth = 3 * kMinInteractiveDimension + 2 * compactButtonGap;
     final contentWidth = [
       titleWidth,
       valueWidth,
@@ -198,17 +200,25 @@ class CounterCard extends StatelessWidget {
               ),
             ),
           const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: compact ? compactButtonGap : 16,
+            runSpacing: 4,
             children: [
               IconButton.filledTonal(
                 onPressed: onDecrement,
                 icon: const Icon(Icons.remove),
+                tooltip: 'Diminuir ${title.toLowerCase()}',
               ),
-              SizedBox(width: compact ? compactButtonGap : 24),
               IconButton.filled(
                 onPressed: onIncrement,
                 icon: const Icon(Icons.add),
+                tooltip: 'Aumentar ${title.toLowerCase()}',
+              ),
+              IconButton.filledTonal(
+                onPressed: onUndo,
+                icon: const Icon(Icons.undo_rounded),
+                tooltip: 'Desfazer ${title.toLowerCase()}',
               ),
             ],
           ),

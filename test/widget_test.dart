@@ -67,7 +67,6 @@ void main() {
             onDecrementStitch: () {},
             onIncrementRow: () async => false,
             onDecrementRow: () {},
-            onUndo: () {},
             onToggleTimer: () {},
             onReset: () {},
           ),

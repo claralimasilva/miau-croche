@@ -61,7 +61,7 @@ void main() {
     expect(state.generalCounter.targetStitches, 2);
 
     await state.updateCounterGoal(id, true, 4);
-    await state.undoCounter(id);
+    await state.undoCounterMeasure(id, true);
     expect(state.generalCounter.stitches, 3);
     expect(state.generalCounter.rows, 4);
     expect(state.generalCounter.targetStitches, 4);
@@ -144,10 +144,10 @@ void main() {
       expect(state.counters.first.stitches, 4);
       expect(state.counters.first.rows, 2);
 
-      await state.undoCounter(id);
+      await state.undoCounterMeasure(id, false);
       expect(state.counters.first.stitches, 4);
       expect(state.counters.first.rows, 0);
-      await state.undoCounter(id);
+      await state.undoCounterMeasure(id, true);
       expect(state.counters.first.stitches, 0);
       expect(state.counters.first.rows, 0);
       state.dispose();
@@ -162,7 +162,9 @@ void main() {
     await state.resetCounter(id);
     expect(state.counters.first.stitches, 0);
     expect(state.counters.first.rows, 0);
-    await state.undoCounter(id);
+    await state.undoCounterMeasure(id, true);
+    expect(state.counters.first.rows, 0);
+    await state.undoCounterMeasure(id, false);
     expect(state.counters.first.stitches, 7);
     expect(state.counters.first.rows, 2);
 

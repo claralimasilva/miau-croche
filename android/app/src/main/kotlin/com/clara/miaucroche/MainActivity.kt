@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -16,6 +17,7 @@ import java.security.MessageDigest
 
 class MainActivity : FlutterActivity() {
     private var notificationPermissionResult: MethodChannel.Result? = null
+    private var resumedForScreenLock = false
     private val channelName = "com.clara.miaucroche/app"
 
     private var projectWidgetChannel: MethodChannel? = null
@@ -89,6 +91,14 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "setCounterScreenOn" -> {
+                        if (resumedForScreenLock && call.arguments == true) {
+                            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        } else {
+                            clearCounterScreenOn()
+                        }
+                        result.success(null)
+                    }
                     "initializeNotifications" -> {
                         CrochetNotifications.createChannel(this)
                         result.success(null)
@@ -161,14 +171,26 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        clearCounterScreenOn()
         projectWidgetChannel?.setMethodCallHandler(null)
         projectWidgetChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onResume() {
+        resumedForScreenLock = true
         super.onResume()
         SessionLimitAlarm.refreshPrecision(this)
+    }
+
+    override fun onPause() {
+        resumedForScreenLock = false
+        clearCounterScreenOn()
+        super.onPause()
+    }
+
+    private fun clearCounterScreenOn() {
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     override fun onRequestPermissionsResult(

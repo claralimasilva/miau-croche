@@ -9,6 +9,7 @@ import 'screens/crochet_details_screen.dart';
 import 'screens/cloud_panel.dart';
 import '../services/app_notifications.dart';
 import '../services/app_updater.dart';
+import '../services/counter_wake_lock.dart';
 import '../services/project_widget.dart';
 import '../services/platform_support.dart';
 import 'centered_app_page.dart';
@@ -46,6 +47,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   Timer? _cloudDebounce;
   bool _settingsOpen = false;
   bool _foreground = true;
+  final _counterWakeLock = CounterWakeLock();
+  bool _counterRouteCurrent = false;
+
+  void _syncCounterWakeLock() => _counterWakeLock.setEnabled(
+    _foreground && _counterRouteCurrent && _state.isLoaded && _tab == 1,
+  );
+
   bool get _canAutoSync =>
       mounted && _foreground && !_settingsOpen && _state.isLoaded;
   void _scheduleCloudBackup() {
@@ -80,6 +88,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     _state = CrochetAppState(
       widget.repository,
       onSessionAlertChanged: AppNotifications.syncSessionLimit,
@@ -107,6 +117,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
+    _syncCounterWakeLock();
     if (_foreground && _state.isLoaded && !_settingsOpen) {
       unawaited(_syncWidgetCounts().then((_) => _scheduleCloudBackup()));
     } else {
@@ -545,6 +556,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _counterWakeLock.dispose();
     _cloudDebounce?.cancel();
     _projectWidget.dispose();
     _state
@@ -582,6 +594,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    // Subscribe to current route changes, including dialogs covering Counter.
+    _counterRouteCurrent = ModalRoute.isCurrentOf(context) ?? false;
+    _syncCounterWakeLock();
     if (!kIsWeb) return CenteredAppPage(child: _buildScaffold(context));
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -624,6 +639,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   Widget _buildScaffold(BuildContext context, {bool sidebar = false}) {
     final selectedCounterId = _selectedCounter?.id ?? '';
+    final counterProject = _findProject(_selectedCounter?.projectId);
+    final counterRecipe = _state.recipes
+        .where((recipe) => recipe.id == counterProject?.recipeId)
+        .firstOrNull;
     return Scaffold(
       appBar: AppBar(
         actions: [
@@ -724,7 +743,25 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       _state.adjustCounter(selectedCounterId, rowsDelta: -1),
                   onUpdateGoal: _state.updateCounterGoal,
                   onResetMeasure: _state.resetCounterMeasure,
-                  onUndo: () => _state.undoCounter(selectedCounterId),
+                  onUndoStitch:
+                      _state.canUndoCounterMeasure(selectedCounterId, true)
+                      ? () => _state.undoCounterMeasure(selectedCounterId, true)
+                      : null,
+                  onUndoRow:
+                      _state.canUndoCounterMeasure(selectedCounterId, false)
+                      ? () =>
+                            _state.undoCounterMeasure(selectedCounterId, false)
+                      : null,
+                  projectReferenceLabel: counterRecipe != null
+                      ? 'Ver receita'
+                      : counterProject != null
+                      ? 'Ver projeto'
+                      : null,
+                  onOpenProjectReference: counterRecipe != null
+                      ? () => _openRecipeDetails(counterRecipe)
+                      : counterProject != null
+                      ? () => _openProjectDetails(counterProject)
+                      : null,
                   onToggleTimer: () => _state.toggleTimer(
                     projectId: _state.counters
                         .firstWhere((item) => item.id == selectedCounterId)
@@ -1084,8 +1121,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final targetRows = TextEditingController();
     String? projectId;
     final formKey = GlobalKey<FormState>();
-    final saved = await showDialog<bool>(
-      context: context,
+    final saved = await _showDetailsEditor(
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('Novo contador'),
