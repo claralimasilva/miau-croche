@@ -634,16 +634,34 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   onResetTimer: _state.resetSession,
                   onSelectCounter: _selectCounter,
                   onAddCounter: _createCounter,
-                  onIncrementStitch: () =>
-                      _state.adjustCounter(selectedCounterId, stitchesDelta: 1),
+                  onIncrementStitch: () async {
+                    final crossed = await _state.adjustCounter(
+                      selectedCounterId,
+                      stitchesDelta: 1,
+                    );
+                    return mounted &&
+                        _tab == 1 &&
+                        crossed &&
+                        _selectedCounter?.id == selectedCounterId;
+                  },
                   onDecrementStitch: () => _state.adjustCounter(
                     selectedCounterId,
                     stitchesDelta: -1,
                   ),
-                  onIncrementRow: () =>
-                      _state.adjustCounter(selectedCounterId, rowsDelta: 1),
+                  onIncrementRow: () async {
+                    final crossed = await _state.adjustCounter(
+                      selectedCounterId,
+                      rowsDelta: 1,
+                    );
+                    return mounted &&
+                        _tab == 1 &&
+                        crossed &&
+                        _selectedCounter?.id == selectedCounterId;
+                  },
                   onDecrementRow: () =>
                       _state.adjustCounter(selectedCounterId, rowsDelta: -1),
+                  onUpdateGoal: _state.updateCounterGoal,
+                  onResetMeasure: _state.resetCounterMeasure,
                   onUndo: () => _state.undoCounter(selectedCounterId),
                   onToggleTimer: () => _state.toggleTimer(
                     projectId: _state.counters

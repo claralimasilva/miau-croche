@@ -27,6 +27,8 @@ class CounterScreen extends StatelessWidget {
     required this.onIncrementRow,
     required this.onDecrementRow,
     required this.onUndo,
+    this.onUpdateGoal,
+    this.onResetMeasure,
     required this.onToggleTimer,
     required this.onReset,
     super.key,
@@ -44,11 +46,13 @@ class CounterScreen extends StatelessWidget {
   final VoidCallback onResetTimer;
   final ValueChanged<String> onSelectCounter;
   final VoidCallback onAddCounter;
-  final VoidCallback onIncrementStitch;
+  final Future<bool> Function() onIncrementStitch;
   final VoidCallback onDecrementStitch;
-  final VoidCallback onIncrementRow;
+  final Future<bool> Function() onIncrementRow;
   final VoidCallback onDecrementRow;
   final VoidCallback onUndo;
+  final Future<void> Function(String, bool, int?)? onUpdateGoal;
+  final Future<void> Function(String, bool)? onResetMeasure;
   final VoidCallback onToggleTimer;
   final VoidCallback onReset;
 
@@ -159,6 +163,146 @@ class CounterScreen extends StatelessWidget {
     if (confirmed == true && context.mounted) onResetTimer();
   }
 
+  Future<void> _editGoal(
+    BuildContext context,
+    CrochetCounter counter,
+    bool isStitches,
+  ) async {
+    final update = onUpdateGoal;
+    if (update == null) return;
+    final formKey = GlobalKey<FormState>();
+    final target = isStitches ? counter.targetStitches : counter.targetRows;
+    final measure = isStitches ? 'pontos' : 'carreiras';
+    var value = target?.toString() ?? '';
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Meta de $measure'),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            initialValue: value,
+            decoration: const InputDecoration(labelText: 'Quantidade'),
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            autofocus: true,
+            onChanged: (text) => value = text,
+            validator: (text) {
+              final number = int.tryParse(text ?? '');
+              if (number == null || number < 1 || number > 999999) {
+                return 'Informe um valor entre 1 e 999.999.';
+              }
+              return null;
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancelar'),
+          ),
+          if (target != null)
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, ''),
+              child: const Text('Remover meta'),
+            ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.pop(dialogContext, value);
+              }
+            },
+            child: const Text('Salvar meta'),
+          ),
+        ],
+      ),
+    );
+    if (result != null && context.mounted) {
+      await update(counter.id, isStitches, int.tryParse(result));
+    }
+  }
+
+  Future<void> _increment(
+    BuildContext context,
+    CrochetCounter counter,
+    bool isStitches,
+  ) async {
+    final increment = isStitches ? onIncrementStitch : onIncrementRow;
+    if (!await increment() || !context.mounted) return;
+    final measure = isStitches ? 'pontos' : 'carreiras';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Você atingiu a meta de $measure!'),
+        showCloseIcon: true,
+        action: SnackBarAction(
+          label: 'Opções',
+          onPressed: () => _goalOptions(context, counter, isStitches),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _goalOptions(
+    BuildContext context,
+    CrochetCounter counter,
+    bool isStitches,
+  ) async {
+    if (!context.mounted) return;
+    final measure = isStitches ? 'pontos' : 'carreiras';
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (onResetMeasure != null)
+                ListTile(
+                  title: Text('Zerar só $measure'),
+                  subtitle: const Text('Mantém a meta'),
+                  onTap: () => Navigator.pop(sheetContext, 'reset'),
+                ),
+              if (onUpdateGoal != null)
+                ListTile(
+                  title: const Text('Editar meta'),
+                  onTap: () => Navigator.pop(sheetContext, 'edit'),
+                ),
+              ListTile(
+                title: const Text('Continuar contando'),
+                onTap: () => Navigator.pop(sheetContext),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!context.mounted) return;
+    if (choice == 'edit') {
+      await _editGoal(context, counter, isStitches);
+    } else if (choice == 'reset') {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('Zerar $measure?'),
+          content: const Text('A meta será mantida. Você pode desfazer.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Zerar'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed == true && context.mounted) {
+        await onResetMeasure?.call(counter.id, isStitches);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final selected = counters.firstWhere(
@@ -214,7 +358,10 @@ class CounterScreen extends StatelessWidget {
                   );
                 }).toList(),
                 onChanged: (value) {
-                  if (value != null) onSelectCounter(value);
+                  if (value != null) {
+                    ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
+                    onSelectCounter(value);
+                  }
                 },
               ),
             ),
@@ -238,35 +385,83 @@ class CounterScreen extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 16),
-        CounterCard(
-          title: 'Pontos',
-          value: selected.stitches,
-          icon: Icons.grid_4x4_rounded,
-          onIncrement: onIncrementStitch,
-          onDecrement: onDecrementStitch,
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const gap = 8.0;
+            final halfWidth = (constraints.maxWidth - gap) / 2;
+            final sideBySide =
+                halfWidth >=
+                    CounterCard.compactWidth(
+                      context,
+                      'Pontos',
+                      selected.stitches,
+                      stitchProgress == null ? null : selected.targetStitches,
+                    ) &&
+                halfWidth >=
+                    CounterCard.compactWidth(
+                      context,
+                      'Carreiras',
+                      selected.rows,
+                      rowProgress == null ? null : selected.targetRows,
+                    );
+            final stitches = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                CounterCard(
+                  title: 'Pontos',
+                  value: selected.stitches,
+                  icon: Icons.grid_4x4_rounded,
+                  compact: sideBySide,
+                  goal: stitchProgress == null ? null : selected.targetStitches,
+                  onIncrement: () => _increment(context, selected, true),
+                  onEditGoal: onUpdateGoal == null
+                      ? null
+                      : () => _editGoal(context, selected, true),
+                  onDecrement: onDecrementStitch,
+                ),
+                if (stitchProgress != null)
+                  _GoalProgress(
+                    label: 'Meta de pontos',
+                    progress: stitchProgress,
+                  ),
+              ],
+            );
+            final rows = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                CounterCard(
+                  title: 'Carreiras',
+                  value: selected.rows,
+                  icon: Icons.layers_outlined,
+                  compact: sideBySide,
+                  goal: rowProgress == null ? null : selected.targetRows,
+                  onIncrement: () => _increment(context, selected, false),
+                  onEditGoal: onUpdateGoal == null
+                      ? null
+                      : () => _editGoal(context, selected, false),
+                  onDecrement: onDecrementRow,
+                ),
+                if (rowProgress != null)
+                  _GoalProgress(
+                    label: 'Meta de carreiras',
+                    progress: rowProgress,
+                  ),
+              ],
+            );
+            return sideBySide
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: stitches),
+                      const SizedBox(width: gap),
+                      Expanded(child: rows),
+                    ],
+                  )
+                : Column(
+                    children: [stitches, const SizedBox(height: 14), rows],
+                  );
+          },
         ),
-        if (stitchProgress != null)
-          _GoalProgress(
-            label: 'Meta de pontos',
-            value: selected.stitches,
-            target: selected.targetStitches!,
-            progress: stitchProgress,
-          ),
-        const SizedBox(height: 14),
-        CounterCard(
-          title: 'Carreiras',
-          value: selected.rows,
-          icon: Icons.layers_outlined,
-          onIncrement: onIncrementRow,
-          onDecrement: onDecrementRow,
-        ),
-        if (rowProgress != null)
-          _GoalProgress(
-            label: 'Meta de carreiras',
-            value: selected.rows,
-            target: selected.targetRows!,
-            progress: rowProgress,
-          ),
         Align(
           alignment: Alignment.centerRight,
           child: TextButton.icon(
@@ -387,15 +582,8 @@ class CounterScreen extends StatelessWidget {
 }
 
 class _GoalProgress extends StatelessWidget {
-  const _GoalProgress({
-    required this.label,
-    required this.value,
-    required this.target,
-    required this.progress,
-  });
+  const _GoalProgress({required this.label, required this.progress});
   final String label;
-  final int value;
-  final int target;
   final double progress;
 
   @override
@@ -404,13 +592,7 @@ class _GoalProgress extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-            Text('$value / $target'),
-          ],
-        ),
+        Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
         ClipRRect(
           borderRadius: BorderRadius.circular(20),

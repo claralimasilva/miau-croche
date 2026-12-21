@@ -4,6 +4,8 @@
 - Backup manual (padrão) ou periódico a cada 7, 14 ou 30 dias, de registros e anexos pequenos (até 4 MB no JSON total), com verificação de integridade.
 - Cronômetros ativos adiam a sincronização; conflitos e restauração permanecem manuais.
 - Checkpoints dos widgets permanecem locais para evitar somar incrementos de outro dispositivo.
+- Na aba Contador, Pontos e Carreiras aparecem lado a lado quando há espaço, sem diminuir os números ou a área de toque dos botões.
+- Toque no número para definir metas opcionais de pontos e carreiras. Ao alcançá-las, você pode manter a contagem, editar a meta ou zerar só aquele valor.
 
 # Histórico de alterações do Miau Crochê
 

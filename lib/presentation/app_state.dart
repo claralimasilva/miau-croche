@@ -163,26 +163,76 @@ class CrochetAppState extends ChangeNotifier {
     await _persistCounterChanges();
   }
 
-  Future<void> adjustCounter(
+  Future<bool> adjustCounter(
     String id, {
     int stitchesDelta = 0,
     int rowsDelta = 0,
   }) async {
     final index = counters.indexWhere((item) => item.id == id);
-    if (index < 0) {
-      return;
-    }
+    if (index < 0) return false;
     final current = counters[index];
-    final history = _counterUndo.putIfAbsent(id, () => <CrochetCounter>[]);
+    final next = current.copyWith(
+      stitches: (current.stitches + stitchesDelta).clamp(0, 999999).toInt(),
+      rows: (current.rows + rowsDelta).clamp(0, 999999).toInt(),
+    );
+    _rememberCounterValue(current);
+    counters = [...counters]..[index] = next;
+    await _persistCounterChanges();
+    final crossedStitches = _crossedGoal(
+      current.stitches,
+      next.stitches,
+      current.targetStitches,
+    );
+    return crossedStitches ||
+        _crossedGoal(current.rows, next.rows, current.targetRows);
+  }
+
+  bool _crossedGoal(int before, int after, int? target) =>
+      target != null && target > 0 && before < target && after >= target;
+
+  void _rememberCounterValue(CrochetCounter current) {
+    final history = _counterUndo.putIfAbsent(
+      current.id,
+      () => <CrochetCounter>[],
+    );
     history.add(current);
-    if (history.length > 50) {
-      history.removeAt(0);
+    if (history.length > 50) history.removeAt(0);
+  }
+
+  Future<void> updateCounterGoal(
+    String id,
+    bool isStitches,
+    int? target,
+  ) async {
+    if (target != null && (target < 1 || target > 999999)) {
+      throw ArgumentError.value(target, 'target');
     }
+    final index = counters.indexWhere((item) => item.id == id);
+    if (index < 0) return;
+    final current = counters[index];
     counters = [...counters]
-      ..[index] = current.copyWith(
-        stitches: (current.stitches + stitchesDelta).clamp(0, 999999).toInt(),
-        rows: (current.rows + rowsDelta).clamp(0, 999999).toInt(),
-      );
+      ..[index] = isStitches
+          ? current.copyWith(
+              targetStitches: target,
+              clearTargetStitches: target == null,
+            )
+          : current.copyWith(
+              targetRows: target,
+              clearTargetRows: target == null,
+            );
+    await _persistCounterChanges();
+  }
+
+  Future<void> resetCounterMeasure(String id, bool isStitches) async {
+    final index = counters.indexWhere((item) => item.id == id);
+    if (index < 0) return;
+    final current = counters[index];
+    if ((isStitches ? current.stitches : current.rows) == 0) return;
+    _rememberCounterValue(current);
+    counters = [...counters]
+      ..[index] = isStitches
+          ? current.copyWith(stitches: 0)
+          : current.copyWith(rows: 0);
     await _persistCounterChanges();
   }
 
@@ -196,7 +246,12 @@ class CrochetAppState extends ChangeNotifier {
     if (index < 0) {
       return;
     }
-    counters = [...counters]..[index] = previous;
+    final current = counters[index];
+    counters = [...counters]
+      ..[index] = current.copyWith(
+        stitches: previous.stitches,
+        rows: previous.rows,
+      );
     await _persistCounterChanges();
   }
 
@@ -206,17 +261,21 @@ class CrochetAppState extends ChangeNotifier {
       return;
     }
     final current = counters[index];
-    _counterUndo.putIfAbsent(id, () => <CrochetCounter>[]).add(current);
+    _rememberCounterValue(current);
     counters = [...counters]..[index] = current.copyWith(stitches: 0, rows: 0);
     await _persistCounterChanges();
   }
 
-  Future<void> changeCounters({int stitchesDelta = 0, int rowsDelta = 0}) =>
-      adjustCounter(
-        generalCounter.id,
-        stitchesDelta: stitchesDelta,
-        rowsDelta: rowsDelta,
-      );
+  Future<void> changeCounters({
+    int stitchesDelta = 0,
+    int rowsDelta = 0,
+  }) async {
+    await adjustCounter(
+      generalCounter.id,
+      stitchesDelta: stitchesDelta,
+      rowsDelta: rowsDelta,
+    );
+  }
 
   Future<void> resetCounters() => resetCounter(generalCounter.id);
 
