@@ -20,6 +20,56 @@ void main() {
     expect(preferences.getString('miau_croche.counters.v1'), isNotNull);
   });
 
+  test('goals persist and legacy counters have no goals', () async {
+    SharedPreferences.setMockInitialValues({'stitches': 3, 'rows': 2});
+    final state = CrochetAppState(LocalCrochetRepository());
+    await state.load();
+    final id = state.generalCounter.id;
+    expect(state.generalCounter.targetStitches, isNull);
+    expect(state.generalCounter.targetRows, isNull);
+    await state.addCounter(const CrochetCounter(id: 'other', name: 'Outro'));
+
+    await state.updateCounterGoal(id, true, 56);
+    await state.updateCounterGoal(id, false, 12);
+    await state.updateCounterGoal('other', false, 42);
+    await state.updateCounterGoal(id, false, null);
+    final restored = await LocalCrochetRepository().load();
+    final first = restored.counters.firstWhere((counter) => counter.id == id);
+    final other = restored.counters.firstWhere(
+      (counter) => counter.id == 'other',
+    );
+    expect(first.targetStitches, 56);
+    expect(first.targetRows, isNull);
+    expect(other.targetStitches, isNull);
+    expect(other.targetRows, 42);
+    state.dispose();
+  });
+
+  test('crossing notifies and one-count reset is undoable', () async {
+    final state = CrochetAppState(LocalCrochetRepository());
+    await state.load();
+    final id = state.generalCounter.id;
+    await state.updateCounterGoal(id, true, 2);
+    await state.updateCounterGoal(id, false, 7);
+    expect(await state.adjustCounter(id, rowsDelta: 4), isFalse);
+    expect(await state.adjustCounter(id, stitchesDelta: 1), isFalse);
+    expect(await state.adjustCounter(id, stitchesDelta: 1), isTrue);
+    expect(await state.adjustCounter(id, stitchesDelta: 1), isFalse);
+    await state.resetCounterMeasure(id, true);
+    expect(state.generalCounter.stitches, 0);
+    expect(state.generalCounter.rows, 4);
+    expect(state.generalCounter.targetStitches, 2);
+
+    await state.updateCounterGoal(id, true, 4);
+    await state.undoCounter(id);
+    expect(state.generalCounter.stitches, 3);
+    expect(state.generalCounter.rows, 4);
+    expect(state.generalCounter.targetStitches, 4);
+    expect(await state.adjustCounter(id, stitchesDelta: 1), isTrue);
+    expect(await state.adjustCounter(id, rowsDelta: 3), isTrue);
+    state.dispose();
+  });
+
   test('counter values are capped at 999999', () async {
     final state = CrochetAppState(LocalCrochetRepository());
     await state.load();

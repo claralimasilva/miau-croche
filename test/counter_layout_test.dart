@@ -18,6 +18,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     var stitches = initialStitches;
     var rows = initialRows;
+    int? stitchGoal = showGoals ? 56 : null;
+    int? rowGoal = showGoals ? 56 : null;
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData.dark(),
@@ -36,8 +38,8 @@ void main() {
                   name: 'Geral',
                   stitches: stitches,
                   rows: rows,
-                  targetStitches: showGoals ? 999999 : null,
-                  targetRows: showGoals ? 999999 : null,
+                  targetStitches: stitchGoal,
+                  targetRows: rowGoal,
                 ),
               ],
               selectedCounterId: 'atual',
@@ -51,10 +53,34 @@ void main() {
               onResetTimer: () {},
               onSelectCounter: (_) {},
               onAddCounter: () {},
-              onIncrementStitch: () => setState(() => stitches++),
+              onIncrementStitch: () async {
+                setState(() => stitches++);
+                return stitches == stitchGoal;
+              },
               onDecrementStitch: () => setState(() => stitches--),
-              onIncrementRow: () => setState(() => rows++),
+              onIncrementRow: () async {
+                setState(() => rows++);
+                return false;
+              },
               onDecrementRow: () => setState(() => rows--),
+              onUpdateGoal: (_, isStitches, value) async {
+                setState(() {
+                  if (isStitches) {
+                    stitchGoal = value;
+                  } else {
+                    rowGoal = value;
+                  }
+                });
+              },
+              onResetMeasure: (_, isStitches) async {
+                setState(() {
+                  if (isStitches) {
+                    stitches = 0;
+                  } else {
+                    rows = 0;
+                  }
+                });
+              },
               onUndo: () {},
               onToggleTimer: () {},
               onReset: () {},
@@ -93,17 +119,20 @@ void main() {
       }
       expect(tester.widget<Text>(find.text(title)).style!.fontSize, 17);
     }
-    expect(tester.widget<Text>(find.text('2')).style!.fontSize, 52);
-    expect(tester.widget<Text>(find.text('5')).style!.fontSize, 52);
+    expect(tester.widget<Text>(find.text('2/56')).style!.fontSize, 52);
+    final rowCount = tester.widget<Text>(find.text('5/56'));
+    expect(rowCount.style!.fontSize, 52);
+    final label = rowCount.textSpan! as TextSpan;
+    expect((label.children!.single as TextSpan).style!.fontSize, 18);
 
     await tester.tap(action('Pontos', Icons.add));
     await tester.pumpAndSettle();
-    expect(find.text('3'), findsOneWidget);
-    expect(find.text('5'), findsOneWidget);
+    expect(find.text('3/56'), findsOneWidget);
+    expect(find.text('5/56'), findsOneWidget);
     await tester.tap(action('Carreiras', Icons.remove));
     await tester.pumpAndSettle();
-    expect(find.text('3'), findsOneWidget);
-    expect(find.text('4'), findsOneWidget);
+    expect(find.text('3/56'), findsOneWidget);
+    expect(find.text('4/56'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -122,6 +151,34 @@ void main() {
     expect(stitches.left, rows.left);
     expect(stitches.bottom, lessThan(rows.top));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('count tap edits its goal and exposes reset actions', (
+    tester,
+  ) async {
+    await openCounter(tester, const Size(390, 850));
+    await tester.tap(find.text('2'));
+    await tester.pumpAndSettle();
+    expect(find.text('Meta de pontos'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), '3');
+    await tester.tap(find.text('Salvar meta'));
+    await tester.pumpAndSettle();
+    expect(find.text('2/3'), findsOneWidget);
+    expect(find.text('5'), findsOneWidget);
+
+    await tester.tap(action('Pontos', Icons.add));
+    await tester.pumpAndSettle();
+    expect(find.text('Você atingiu a meta de pontos!'), findsOneWidget);
+    await tester.tap(find.text('Opções'));
+    await tester.pumpAndSettle();
+    expect(find.text('Editar meta'), findsOneWidget);
+    expect(find.text('Continuar contando'), findsOneWidget);
+    await tester.tap(find.text('Zerar só pontos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Zerar'));
+    await tester.pumpAndSettle();
+    expect(find.text('0/3'), findsOneWidget);
+    expect(find.text('5'), findsOneWidget);
   });
 
   testWidgets('desktop fits six-digit results next to each other', (
