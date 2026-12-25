@@ -10,6 +10,7 @@ import 'screens/cloud_panel.dart';
 import '../services/app_notifications.dart';
 import '../services/app_updater.dart';
 import '../services/counter_wake_lock.dart';
+import '../services/counter_click.dart';
 import '../services/project_widget.dart';
 import '../services/platform_support.dart';
 import 'centered_app_page.dart';
@@ -18,6 +19,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/crochet_repository.dart';
 import '../data/attachment_store.dart';
@@ -47,6 +49,53 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   Timer? _cloudDebounce;
   bool _settingsOpen = false;
   bool _foreground = true;
+  static const _counterSoundKey = 'miau_croche.counter_sound.v1';
+  bool _counterSound = true;
+
+  Future<void> _loadCounterSound() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (mounted) setState(() => _counterSound = prefs.getBool(_counterSoundKey) ?? true);
+    } catch (_) {
+      // Sound is optional and never blocks counting.
+    }
+  }
+
+  Future<void> _toggleCounterSound() async {
+    setState(() => _counterSound = !_counterSound);
+    final enabled = _counterSound;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_counterSoundKey, enabled);
+    } catch (_) {
+      // The current mute choice remains usable.
+    }
+  }
+
+  void _counterClick() {
+    if (_counterSound && _foreground && _tab == 1) {
+      unawaited(playCounterClick());
+    }
+  }
+
+  Future<bool> _adjustCounterWithClick(String id, bool stitches, int delta) {
+    final counter = _state.counters.where((item) => item.id == id).firstOrNull;
+    if (counter != null) {
+      final current = stitches ? counter.stitches : counter.rows;
+      if ((current + delta).clamp(0, 999999) != current) _counterClick();
+    }
+    return _state.adjustCounter(
+      id,
+      stitchesDelta: stitches ? delta : 0,
+      rowsDelta: stitches ? 0 : delta,
+    );
+  }
+
+  void _undoCounterWithClick(String id, bool stitches) {
+    if (!_state.canUndoCounterMeasure(id, stitches)) return;
+    _counterClick();
+    unawaited(_state.undoCounterMeasure(id, stitches));
+  }
   final _counterWakeLock = CounterWakeLock();
   bool _counterRouteCurrent = false;
 
@@ -102,6 +151,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (supportsAndroidServices) {
       await _projectWidget.initialize(_queueWidgetLaunch);
     }
+    if (!mounted) return;
+    await _loadCounterSound();
     if (!mounted) return;
     await _state.load();
     await _syncWidgetCounts();
@@ -715,24 +766,21 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   onResetTimer: _state.resetSession,
                   onSelectCounter: _selectCounter,
                   onAddCounter: _createCounter,
+                  soundEnabled: _counterSound,
+                  onToggleSound: _toggleCounterSound,
                   onIncrementStitch: () async {
-                    final crossed = await _state.adjustCounter(
-                      selectedCounterId,
-                      stitchesDelta: 1,
+                    final crossed = await _adjustCounterWithClick(
+                      selectedCounterId, true, 1,
                     );
                     return mounted &&
                         _tab == 1 &&
                         crossed &&
                         _selectedCounter?.id == selectedCounterId;
                   },
-                  onDecrementStitch: () => _state.adjustCounter(
-                    selectedCounterId,
-                    stitchesDelta: -1,
-                  ),
+                  onDecrementStitch: () => _adjustCounterWithClick(selectedCounterId, true, -1),
                   onIncrementRow: () async {
-                    final crossed = await _state.adjustCounter(
-                      selectedCounterId,
-                      rowsDelta: 1,
+                    final crossed = await _adjustCounterWithClick(
+                      selectedCounterId, false, 1,
                     );
                     return mounted &&
                         _tab == 1 &&
@@ -740,17 +788,17 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         _selectedCounter?.id == selectedCounterId;
                   },
                   onDecrementRow: () =>
-                      _state.adjustCounter(selectedCounterId, rowsDelta: -1),
+                      _adjustCounterWithClick(selectedCounterId, false, -1),
                   onUpdateGoal: _state.updateCounterGoal,
                   onResetMeasure: _state.resetCounterMeasure,
                   onUndoStitch:
                       _state.canUndoCounterMeasure(selectedCounterId, true)
-                      ? () => _state.undoCounterMeasure(selectedCounterId, true)
+                      ? () => _undoCounterWithClick(selectedCounterId, true)
                       : null,
                   onUndoRow:
                       _state.canUndoCounterMeasure(selectedCounterId, false)
                       ? () =>
-                            _state.undoCounterMeasure(selectedCounterId, false)
+                            _undoCounterWithClick(selectedCounterId, false)
                       : null,
                   projectReferenceLabel: counterRecipe != null
                       ? 'Ver receita'

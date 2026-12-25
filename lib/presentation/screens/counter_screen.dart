@@ -32,6 +32,8 @@ class CounterScreen extends StatelessWidget {
     this.projectReferenceLabel,
     this.onUpdateGoal,
     this.onResetMeasure,
+    this.soundEnabled = true,
+    this.onToggleSound,
     required this.onToggleTimer,
     required this.onReset,
     super.key,
@@ -59,6 +61,8 @@ class CounterScreen extends StatelessWidget {
   final String? projectReferenceLabel;
   final Future<void> Function(String, bool, int?)? onUpdateGoal;
   final Future<void> Function(String, bool)? onResetMeasure;
+  final bool soundEnabled;
+  final VoidCallback? onToggleSound;
   final VoidCallback onToggleTimer;
   final VoidCallback onReset;
 
@@ -329,13 +333,25 @@ class CounterScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Text(
-          'Contadores de crochê',
-          style: TextStyle(
-            fontFamily: 'Quicksand',
-            fontSize: 22,
-            fontWeight: FontWeight.w800,
-          ),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Contadores de crochê',
+                style: TextStyle(
+                  fontFamily: 'Quicksand',
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            if (onToggleSound != null)
+              IconButton(
+                onPressed: onToggleSound,
+                tooltip: soundEnabled ? 'Silenciar contador' : 'Ativar som do contador',
+                icon: Icon(soundEnabled ? Icons.volume_up_outlined : Icons.volume_off_outlined),
+              ),
+          ],
         ),
         const SizedBox(height: 16),
         Row(
@@ -425,6 +441,7 @@ class CounterScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 CounterCard(
+                  key: ValueKey('${selected.id}:stitches'),
                   title: 'Pontos',
                   value: selected.stitches,
                   icon: Icons.grid_4x4_rounded,
@@ -448,6 +465,7 @@ class CounterScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 CounterCard(
+                  key: ValueKey('${selected.id}:rows'),
                   title: 'Carreiras',
                   value: selected.rows,
                   icon: Icons.layers_outlined,
@@ -467,18 +485,26 @@ class CounterScreen extends StatelessWidget {
                   ),
               ],
             );
-            return sideBySide
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: stitches),
-                      const SizedBox(width: gap),
-                      Expanded(child: rows),
-                    ],
-                  )
-                : Column(
-                    children: [stitches, const SizedBox(height: 14), rows],
-                  );
+            // Preserve the digit states when a carry changes the layout.
+            return Flex(
+              direction: sideBySide ? Axis.horizontal : Axis.vertical,
+              crossAxisAlignment: sideBySide
+                  ? CrossAxisAlignment.start
+                  : CrossAxisAlignment.stretch,
+              children: [
+                Flexible(
+                  flex: sideBySide ? 1 : 0,
+                  fit: FlexFit.tight,
+                  child: stitches,
+                ),
+                SizedBox(width: sideBySide ? gap : 0, height: sideBySide ? 0 : 14),
+                Flexible(
+                  flex: sideBySide ? 1 : 0,
+                  fit: FlexFit.tight,
+                  child: rows,
+                ),
+              ],
+            );
           },
         ),
         Card(
