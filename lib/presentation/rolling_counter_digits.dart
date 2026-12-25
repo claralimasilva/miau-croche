@@ -34,8 +34,11 @@ class RollingCounterDigits extends StatefulWidget {
     return Size(width.ceilToDouble(), height.ceilToDouble());
   }
 
-  static double measureWidth(BuildContext context, int value, TextStyle style) =>
-      digitSize(context, style).width * '$value'.length;
+  static double measureWidth(
+    BuildContext context,
+    int value,
+    TextStyle style,
+  ) => digitSize(context, style).width * '$value'.length;
 
   @override
   State<RollingCounterDigits> createState() => _RollingCounterDigitsState();
@@ -92,9 +95,8 @@ class _RollingCounterDigitsState extends State<RollingCounterDigits>
           final newDigits = next.padLeft(length);
           final direction = widget.value >= _previous ? -1.0 : 1.0;
           final progress = Curves.easeOutCubic.transform(_controller.value);
-          Widget digit(String character) => Center(
-            child: Text(character, style: widget.style, maxLines: 1),
-          );
+          Widget digit(String character) =>
+              Center(child: Text(character, style: widget.style, maxLines: 1));
           return Row(
             mainAxisSize: MainAxisSize.min,
             textDirection: TextDirection.ltr,
@@ -116,7 +118,10 @@ class _RollingCounterDigitsState extends State<RollingCounterDigits>
                               ),
                               FractionalTranslation(
                                 key: ValueKey('roll-new-${length - i - 1}'),
-                                translation: Offset(0, -direction * (1 - progress)),
+                                translation: Offset(
+                                  0,
+                                  -direction * (1 - progress),
+                                ),
                                 child: digit(newDigits[i]),
                               ),
                             ],

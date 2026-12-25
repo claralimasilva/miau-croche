@@ -111,7 +111,10 @@ void main() {
 
   RollingCounterDigits number(WidgetTester tester, String title) =>
       tester.widget<RollingCounterDigits>(
-        find.descendant(of: counterFor(title), matching: find.byType(RollingCounterDigits)),
+        find.descendant(
+          of: counterFor(title),
+          matching: find.byType(RollingCounterDigits),
+        ),
       );
 
   Finder action(String title, IconData icon) => find.ancestor(
@@ -142,9 +145,9 @@ void main() {
     expect(number(tester, 'Pontos').style.fontSize, 52);
     expect(number(tester, 'Carreiras').style.fontSize, 52);
     for (final title in ['Pontos', 'Carreiras']) {
-      final label = tester.widget<Text>(find.descendant(
-        of: counterFor(title), matching: find.text('/56'),
-      ));
+      final label = tester.widget<Text>(
+        find.descendant(of: counterFor(title), matching: find.text('/56')),
+      );
       expect(label.style!.fontSize, 18);
     }
 

@@ -147,7 +147,8 @@ class CounterCard extends StatelessWidget {
     final target = goal;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final fits = target == null ||
+        final fits =
+            target == null ||
             _countWidth(context, value, target) <= constraints.maxWidth;
         // Keep one Flex/number element when the goal moves onto a new line.
         // Scale down only if even a single number cannot fit this viewport.

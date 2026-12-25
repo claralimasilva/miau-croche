@@ -348,8 +348,14 @@ class CounterScreen extends StatelessWidget {
             if (onToggleSound != null)
               IconButton(
                 onPressed: onToggleSound,
-                tooltip: soundEnabled ? 'Silenciar contador' : 'Ativar som do contador',
-                icon: Icon(soundEnabled ? Icons.volume_up_outlined : Icons.volume_off_outlined),
+                tooltip: soundEnabled
+                    ? 'Silenciar contador'
+                    : 'Ativar som do contador',
+                icon: Icon(
+                  soundEnabled
+                      ? Icons.volume_up_outlined
+                      : Icons.volume_off_outlined,
+                ),
               ),
           ],
         ),
@@ -497,7 +503,10 @@ class CounterScreen extends StatelessWidget {
                   fit: FlexFit.tight,
                   child: stitches,
                 ),
-                SizedBox(width: sideBySide ? gap : 0, height: sideBySide ? 0 : 14),
+                SizedBox(
+                  width: sideBySide ? gap : 0,
+                  height: sideBySide ? 0 : 14,
+                ),
                 Flexible(
                   flex: sideBySide ? 1 : 0,
                   fit: FlexFit.tight,

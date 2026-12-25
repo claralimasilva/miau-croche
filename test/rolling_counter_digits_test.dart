@@ -6,14 +6,18 @@ void main() {
   const style = TextStyle(fontSize: 52, fontWeight: FontWeight.w800);
 
   Future<void> show(WidgetTester tester, int value, {bool reduced = false}) =>
-      tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: MediaQuery(
-            data: MediaQueryData(disableAnimations: reduced),
-            child: Center(child: RollingCounterDigits(value: value, style: style)),
+      tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MediaQuery(
+              data: MediaQueryData(disableAnimations: reduced),
+              child: Center(
+                child: RollingCounterDigits(value: value, style: style),
+              ),
+            ),
           ),
         ),
-      ));
+      );
 
   Finder old(int place) => find.byKey(ValueKey('roll-old-$place'));
   Finder next(int place) => find.byKey(ValueKey('roll-new-$place'));
@@ -54,7 +58,9 @@ void main() {
     expect(find.text('0'), findsNWidgets(2));
   });
 
-  testWidgets('100 to 99 rolls down and removes the hundreds place', (tester) async {
+  testWidgets('100 to 99 rolls down and removes the hundreds place', (
+    tester,
+  ) async {
     await show(tester, 100);
     await show(tester, 99);
     await tester.pump(const Duration(milliseconds: 80));
@@ -67,18 +73,21 @@ void main() {
     expect(find.text('1'), findsNothing);
   });
 
-  testWidgets('rapid changes resolve to the latest count and reduced motion is immediate', (tester) async {
-    await show(tester, 9);
-    await show(tester, 10);
-    await tester.pump(const Duration(milliseconds: 30));
-    await show(tester, 11);
-    await show(tester, 12);
-    await tester.pumpAndSettle();
-    expect(find.text('1'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget);
-    await show(tester, 13, reduced: true);
-    expect(old(0), findsNothing);
-    expect(find.text('3'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'rapid changes resolve to the latest count and reduced motion is immediate',
+    (tester) async {
+      await show(tester, 9);
+      await show(tester, 10);
+      await tester.pump(const Duration(milliseconds: 30));
+      await show(tester, 11);
+      await show(tester, 12);
+      await tester.pumpAndSettle();
+      expect(find.text('1'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+      await show(tester, 13, reduced: true);
+      expect(old(0), findsNothing);
+      expect(find.text('3'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

@@ -55,7 +55,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   Future<void> _loadCounterSound() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      if (mounted) setState(() => _counterSound = prefs.getBool(_counterSoundKey) ?? true);
+      if (mounted)
+        setState(() => _counterSound = prefs.getBool(_counterSoundKey) ?? true);
     } catch (_) {
       // Sound is optional and never blocks counting.
     }
@@ -96,6 +97,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _counterClick();
     unawaited(_state.undoCounterMeasure(id, stitches));
   }
+
   final _counterWakeLock = CounterWakeLock();
   bool _counterRouteCurrent = false;
 
@@ -770,17 +772,22 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   onToggleSound: _toggleCounterSound,
                   onIncrementStitch: () async {
                     final crossed = await _adjustCounterWithClick(
-                      selectedCounterId, true, 1,
+                      selectedCounterId,
+                      true,
+                      1,
                     );
                     return mounted &&
                         _tab == 1 &&
                         crossed &&
                         _selectedCounter?.id == selectedCounterId;
                   },
-                  onDecrementStitch: () => _adjustCounterWithClick(selectedCounterId, true, -1),
+                  onDecrementStitch: () =>
+                      _adjustCounterWithClick(selectedCounterId, true, -1),
                   onIncrementRow: () async {
                     final crossed = await _adjustCounterWithClick(
-                      selectedCounterId, false, 1,
+                      selectedCounterId,
+                      false,
+                      1,
                     );
                     return mounted &&
                         _tab == 1 &&
@@ -797,8 +804,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       : null,
                   onUndoRow:
                       _state.canUndoCounterMeasure(selectedCounterId, false)
-                      ? () =>
-                            _undoCounterWithClick(selectedCounterId, false)
+                      ? () => _undoCounterWithClick(selectedCounterId, false)
                       : null,
                   projectReferenceLabel: counterRecipe != null
                       ? 'Ver receita'
