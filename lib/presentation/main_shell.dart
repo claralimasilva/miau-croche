@@ -55,8 +55,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   Future<void> _loadCounterSound() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      if (mounted)
+      if (mounted) {
         setState(() => _counterSound = prefs.getBool(_counterSoundKey) ?? true);
+      }
     } catch (_) {
       // Sound is optional and never blocks counting.
     }
