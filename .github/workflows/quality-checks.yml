@@ -72,3 +72,69 @@ jobs:
         with:
           name: coverage
           path: coverage/lcov.info
+
+  # Compile native changes on the PR merge; never invoke the release workflow,
+  # read signing secrets or publish the debug artifact.
+  android-native:
+    name: Android native compile (debug)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Detect native or toolchain changes
+        id: native
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --name-only "$BASE_SHA" HEAD > "$RUNNER_TEMP/native-files.txt"; then
+            if grep -Eq '^(android/|pubspec\.ya?ml$|pubspec\.lock$|\.github/workflows/quality-checks\.yml$)' "$RUNNER_TEMP/native-files.txt"; then
+              echo 'build=true' >> "$GITHUB_OUTPUT"
+            else
+              echo 'build=false' >> "$GITHUB_OUTPUT"
+            fi
+          else
+            # A classification error must not skip compilation.
+            echo 'build=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-java@v4
+        if: steps.native.outputs.build == 'true'
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.native.outputs.build == 'true'
+        with:
+          gradle-version: "9.5.0"
+          cache-read-only: true
+      - uses: subosito/flutter-action@v2
+        if: steps.native.outputs.build == 'true'
+        with:
+          flutter-version: '3.50.3'
+          cache: true
+      - name: Prepare Android build without release credentials
+        if: steps.native.outputs.build == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter config --jdk-dir="$JAVA_HOME"
+          flutter pub get
+          echo "flutter.sdk=$FLUTTER_ROOT" > android/local.properties
+          echo "sdk.dir=$ANDROID_HOME" >> android/local.properties
+          echo "org.gradle.java.home=$JAVA_HOME" >> android/gradle.properties
+          mkdir -p "$RUNNER_TEMP/gradle-wrapper-generator"
+          printf 'rootProject.name = "wrapper-generator"\n' > "$RUNNER_TEMP/gradle-wrapper-generator/settings.gradle"
+          printf '' > "$RUNNER_TEMP/gradle-wrapper-generator/build.gradle"
+          gradle -p "$RUNNER_TEMP/gradle-wrapper-generator" wrapper --gradle-version 9.5.0
+          mkdir -p android/gradle/wrapper
+          cp "$RUNNER_TEMP/gradle-wrapper-generator/gradlew" android/gradlew
+          cp "$RUNNER_TEMP/gradle-wrapper-generator/gradle/wrapper/"* android/gradle/wrapper/
+          chmod +x android/gradlew
+      - name: Compile Android native source in debug mode
+        if: steps.native.outputs.build == 'true'
+        run: flutter build apk --debug --no-pub --target-platform android-arm64
