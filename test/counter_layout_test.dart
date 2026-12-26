@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:miau_croche/domain/models.dart';
 import 'package:miau_croche/presentation/screens/counter_screen.dart';
+import 'package:miau_croche/presentation/rolling_counter_digits.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -108,6 +109,14 @@ void main() {
   Finder counterFor(String title) =>
       find.ancestor(of: find.text(title), matching: find.byType(Card)).first;
 
+  RollingCounterDigits number(WidgetTester tester, String title) =>
+      tester.widget<RollingCounterDigits>(
+        find.descendant(
+          of: counterFor(title),
+          matching: find.byType(RollingCounterDigits),
+        ),
+      );
+
   Finder action(String title, IconData icon) => find.ancestor(
     of: find.descendant(of: counterFor(title), matching: find.byIcon(icon)),
     matching: find.byType(IconButton),
@@ -133,20 +142,23 @@ void main() {
       }
       expect(tester.widget<Text>(find.text(title)).style!.fontSize, 17);
     }
-    expect(tester.widget<Text>(find.text('2/56')).style!.fontSize, 52);
-    final rowCount = tester.widget<Text>(find.text('5/56'));
-    expect(rowCount.style!.fontSize, 52);
-    final label = rowCount.textSpan! as TextSpan;
-    expect((label.children!.single as TextSpan).style!.fontSize, 18);
+    expect(number(tester, 'Pontos').style.fontSize, 52);
+    expect(number(tester, 'Carreiras').style.fontSize, 52);
+    for (final title in ['Pontos', 'Carreiras']) {
+      final label = tester.widget<Text>(
+        find.descendant(of: counterFor(title), matching: find.text('/56')),
+      );
+      expect(label.style!.fontSize, 18);
+    }
 
     await tester.tap(action('Pontos', Icons.add));
     await tester.pumpAndSettle();
-    expect(find.text('3/56'), findsOneWidget);
-    expect(find.text('5/56'), findsOneWidget);
+    expect(number(tester, 'Pontos').value, 3);
+    expect(number(tester, 'Carreiras').value, 5);
     await tester.tap(action('Carreiras', Icons.remove));
     await tester.pumpAndSettle();
-    expect(find.text('3/56'), findsOneWidget);
-    expect(find.text('4/56'), findsOneWidget);
+    expect(number(tester, 'Pontos').value, 3);
+    expect(number(tester, 'Carreiras').value, 4);
     expect(tester.takeException(), isNull);
   });
 
@@ -177,7 +189,8 @@ void main() {
     await tester.enterText(find.byType(TextFormField), '3');
     await tester.tap(find.text('Salvar meta'));
     await tester.pumpAndSettle();
-    expect(find.text('2/3'), findsOneWidget);
+    expect(number(tester, 'Pontos').value, 2);
+    expect(find.text('/3'), findsOneWidget);
     expect(find.text('5'), findsOneWidget);
 
     await tester.tap(action('Pontos', Icons.add));
@@ -191,7 +204,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Zerar'));
     await tester.pumpAndSettle();
-    expect(find.text('0/3'), findsOneWidget);
+    expect(number(tester, 'Pontos').value, 0);
+    expect(find.text('/3'), findsOneWidget);
     expect(find.text('5'), findsOneWidget);
   });
 

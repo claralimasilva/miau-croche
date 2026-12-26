@@ -34,6 +34,7 @@ flutter:
   assets:
     - assets/fonts/Quicksand-OFL.txt
     - assets/fonts/Nunito-OFL.txt
+    - assets/sounds/counter_click.wav
   fonts:
     - family: Quicksand
       fonts:

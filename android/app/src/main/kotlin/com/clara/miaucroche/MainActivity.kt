@@ -5,10 +5,14 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.SoundPool
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.view.WindowManager
+import io.flutter.FlutterInjector
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -22,9 +26,44 @@ class MainActivity : FlutterActivity() {
 
     private var projectWidgetChannel: MethodChannel? = null
     private var pendingProjectWidgetLaunch: Intent? = null
+    private var counterSound: SoundPool? = null
+    private var counterSample = 0
+    private var counterSoundReady = false
+
+    private fun prepareCounterSound() {
+        val pool = SoundPool.Builder()
+            .setMaxStreams(1)
+            .setAudioAttributes(AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build())
+            .build()
+        counterSound = pool
+        pool.setOnLoadCompleteListener { loaded, sample, status ->
+            if (loaded === counterSound && sample == counterSample) {
+                counterSoundReady = status == 0
+            }
+        }
+        try {
+            val key = FlutterInjector.instance().flutterLoader()
+                .getLookupKeyForAsset("assets/sounds/counter_click.wav")
+            assets.openFd(key).use { counterSample = pool.load(it, 1) }
+        } catch (_: Exception) {
+            pool.release()
+            counterSound = null
+        }
+    }
+
+    private fun playCounterSound() {
+        val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+        if (!resumedForScreenLock || !counterSoundReady ||
+            audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+        counterSound?.play(counterSample, 0.55f, 0.55f, 1, 0, 1f)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        prepareCounterSound()
         if (intent?.action == ProjectWidgetProvider.ACTION_OPEN_PROJECT) {
             pendingProjectWidgetLaunch = intent
         }
@@ -91,6 +130,10 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "playCounterClick" -> {
+                        playCounterSound()
+                        result.success(null)
+                    }
                     "setCounterScreenOn" -> {
                         if (resumedForScreenLock && call.arguments == true) {
                             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -172,6 +215,9 @@ class MainActivity : FlutterActivity() {
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         clearCounterScreenOn()
+        counterSound?.release()
+        counterSound = null
+        counterSoundReady = false
         projectWidgetChannel?.setMethodCallHandler(null)
         projectWidgetChannel = null
         super.cleanUpFlutterEngine(flutterEngine)

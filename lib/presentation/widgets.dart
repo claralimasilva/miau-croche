@@ -2,6 +2,8 @@
 
 import 'package:flutter/material.dart';
 
+import 'rolling_counter_digits.dart';
+
 class StatCard extends StatelessWidget {
   const StatCard({
     required this.title,
@@ -118,7 +120,7 @@ class CounterCard extends StatelessWidget {
   }
 
   static double _countWidth(BuildContext context, int value, int? goal) =>
-      _measure(context, '$value', valueStyle) +
+      RollingCounterDigits.measureWidth(context, value, valueStyle) +
       (goal == null ? 0 : _measure(context, '/$goal', _goalStyle));
 
   static double compactWidth(
@@ -143,26 +145,26 @@ class CounterCard extends StatelessWidget {
 
   Widget _count(BuildContext context) {
     final target = goal;
-    if (target == null) return Text('$value', style: valueStyle);
     return LayoutBuilder(
       builder: (context, constraints) {
         final fits =
+            target == null ||
             _countWidth(context, value, target) <= constraints.maxWidth;
-        if (!fits) {
-          return Column(
+        // Keep one Flex/number element when the goal moves onto a new line.
+        // Scale down only if even a single number cannot fit this viewport.
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Flex(
+            direction: fits ? Axis.horizontal : Axis.vertical,
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: fits
+                ? CrossAxisAlignment.end
+                : CrossAxisAlignment.center,
             children: [
-              Text('$value', style: valueStyle),
-              Text('/$target', style: _goalStyle),
+              RollingCounterDigits(value: value, style: valueStyle),
+              if (target != null) Text('/$target', style: _goalStyle),
             ],
-          );
-        }
-        return Text.rich(
-          TextSpan(
-            children: [TextSpan(text: '/$target', style: _goalStyle)],
-            text: '$value',
           ),
-          style: valueStyle,
         );
       },
     );
@@ -206,16 +208,19 @@ class CounterCard extends StatelessWidget {
             runSpacing: 4,
             children: [
               IconButton.filledTonal(
+                enableFeedback: false,
                 onPressed: onDecrement,
                 icon: const Icon(Icons.remove),
                 tooltip: 'Diminuir ${title.toLowerCase()}',
               ),
               IconButton.filled(
+                enableFeedback: false,
                 onPressed: onIncrement,
                 icon: const Icon(Icons.add),
                 tooltip: 'Aumentar ${title.toLowerCase()}',
               ),
               IconButton.filledTonal(
+                enableFeedback: false,
                 onPressed: onUndo,
                 icon: const Icon(Icons.undo_rounded),
                 tooltip: 'Desfazer ${title.toLowerCase()}',
