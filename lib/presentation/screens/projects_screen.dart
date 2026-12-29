@@ -49,21 +49,25 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Text(
-          'Seus projetos',
-          style: TextStyle(
-            fontFamily: 'Quicksand',
-            fontSize: 23,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 5),
-        const Text('Organize suas peças e acompanhe cada etapa.'),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: widget.onAdd,
-          icon: const Icon(Icons.add),
-          label: const Text('Novo projeto'),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Seus projetos',
+                style: TextStyle(
+                  fontFamily: 'Quicksand',
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.icon(
+              onPressed: widget.onAdd,
+              icon: const Icon(Icons.add),
+              label: const Text('Novo projeto'),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         TextField(
@@ -104,74 +108,168 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                 break;
               }
             }
+            final colors = Theme.of(context).colorScheme;
+            final isDone = project.status == 'Concluído';
+            final isActive = project.status == 'Em andamento';
             return Card(
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                leading: CircleAvatar(
-                  backgroundColor: Theme.of(
-                    context,
-                  ).colorScheme.primaryContainer,
-                  child: Icon(
-                    Icons.shopping_bag_outlined,
-                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(22),
+                onTap: () => widget.onOpen(project),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: colors.primaryContainer,
+                        child: Icon(
+                          isDone
+                              ? Icons.check_circle_outline
+                              : Icons.shopping_bag_outlined,
+                          color: colors.onPrimaryContainer,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              project.name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isActive
+                                        ? colors.primaryContainer
+                                        : colors.surfaceContainerHighest,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    project.status,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: isActive
+                                          ? colors.onPrimaryContainer
+                                          : colors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                                if (recipe != null)
+                                  _ProjectMeta(
+                                    icon: Icons.menu_book_outlined,
+                                    label: recipe.title,
+                                  ),
+                                if (project.targetDate != null)
+                                  _ProjectMeta(
+                                    icon: Icons.event_outlined,
+                                    label: _dateLabel(project.targetDate!),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      IconButton.filledTonal(
+                        tooltip: 'Abrir contador',
+                        onPressed: () => widget.onCounter(project),
+                        icon: const Icon(Icons.add_circle_outline_rounded),
+                      ),
+                      PopupMenuButton<String>(
+                        tooltip: 'Mais opções',
+                        onSelected: (value) {
+                          if (value == 'edit') widget.onEdit(project);
+                          if (value == 'widget') {
+                            widget.onWidget?.call(project);
+                          }
+                          if (value == 'video') {
+                            widget.onReference(project.videoUrl!);
+                          }
+                          if (value == 'pdf') {
+                            widget.onReference(project.pdfPath!);
+                          }
+                          if (value == 'delete') widget.onDelete(project.id);
+                        },
+                        itemBuilder: (_) => [
+                          if (widget.onWidget != null)
+                            const PopupMenuItem(
+                              value: 'widget',
+                              child: Text('Usar no widget'),
+                            ),
+                          if (project.videoUrl != null)
+                            const PopupMenuItem(
+                              value: 'video',
+                              child: Text('Abrir vídeo'),
+                            ),
+                          if (project.pdfPath != null)
+                            const PopupMenuItem(
+                              value: 'pdf',
+                              child: Text('Abrir PDF'),
+                            ),
+                          const PopupMenuItem(
+                            value: 'edit',
+                            child: Text('Editar'),
+                          ),
+                          const PopupMenuItem(
+                            value: 'delete',
+                            child: Text('Excluir'),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-                title: Text(
-                  project.name,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: Text(
-                  [
-                    project.status,
-                    if (recipe != null) 'Receita: ${recipe.title}',
-                    if (project.targetDate != null)
-                      'Prazo: ${_dateLabel(project.targetDate!)}',
-                  ].join(' • '),
-                ),
-                isThreeLine: project.description.isNotEmpty,
-                trailing: PopupMenuButton<String>(
-                  onSelected: (value) {
-                    if (value == 'edit') widget.onEdit(project);
-                    if (value == 'widget') widget.onWidget?.call(project);
-                    if (value == 'counter') widget.onCounter(project);
-                    if (value == 'video') widget.onReference(project.videoUrl!);
-                    if (value == 'pdf') widget.onReference(project.pdfPath!);
-                    if (value == 'delete') widget.onDelete(project.id);
-                  },
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(
-                      value: 'counter',
-                      child: Text('Abrir contador'),
-                    ),
-                    if (widget.onWidget != null)
-                      const PopupMenuItem(
-                        value: 'widget',
-                        child: Text('Usar no widget'),
-                      ),
-                    if (project.videoUrl != null)
-                      const PopupMenuItem(
-                        value: 'video',
-                        child: Text('Abrir vídeo'),
-                      ),
-                    if (project.pdfPath != null)
-                      const PopupMenuItem(
-                        value: 'pdf',
-                        child: Text('Abrir PDF'),
-                      ),
-                    const PopupMenuItem(value: 'edit', child: Text('Editar')),
-                    const PopupMenuItem(
-                      value: 'delete',
-                      child: Text('Excluir'),
-                    ),
-                  ],
-                ),
-                onTap: () => widget.onOpen(project),
               ),
             );
           }),
+      ],
+    );
+  }
+}
+
+class _ProjectMeta extends StatelessWidget {
+  const _ProjectMeta({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: color),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            label,
+            style: TextStyle(fontSize: 12, color: color),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       ],
     );
   }

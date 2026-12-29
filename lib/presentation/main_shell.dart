@@ -752,6 +752,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   timeLabel: _state.formatDuration(_state.totalTrackedSeconds),
                   projectCount: _state.projects.length,
                   recipeCount: _state.recipes.length,
+                  activeProjectName:
+                      counterProject?.name ??
+                      _state.projects
+                          .where((p) => p.status == 'Em andamento')
+                          .firstOrNull
+                          ?.name,
+                  hasActiveSession: _state.activeSession != null,
+                  isRunning: _state.isRunning,
                   onOpenCounter: () => setState(() => _tab = 1),
                   onOpenProjects: () => setState(() => _tab = 2),
                   onOpenRecipes: () => setState(() => _tab = 4),

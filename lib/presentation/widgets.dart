@@ -119,25 +119,15 @@ class CounterCard extends StatelessWidget {
     return width;
   }
 
-  static double _countWidth(BuildContext context, int value, int? goal) =>
-      RollingCounterDigits.measureWidth(context, value, valueStyle) +
-      (goal == null ? 0 : _measure(context, '/$goal', _goalStyle));
-
-  static double compactWidth(
-    BuildContext context,
-    String title,
-    int value,
-    int? goal,
-  ) {
+  /// Compute the minimum width needed for a side-by-side card using only
+  /// available-space invariants (title, fixed 3-button row, padding, margin).
+  /// Never depends on the current count or goal so buttons never jump when
+  /// digits cross 9→10, 99→100, 999→1000 or a goal is reached/edited.
+  static double compactWidth(BuildContext context, String title) {
     final titleWidth = _measure(context, title, titleStyle) + 32;
-    final valueWidth = _countWidth(context, value, goal);
     // Leave room for all three 48 dp controls and the spacing between them.
     const buttonsWidth = 3 * kMinInteractiveDimension + 2 * compactButtonGap;
-    final contentWidth = [
-      titleWidth,
-      valueWidth,
-      buttonsWidth,
-    ].reduce((a, b) => a > b ? a : b);
+    final contentWidth = titleWidth > buttonsWidth ? titleWidth : buttonsWidth;
     final margin = CardTheme.of(context).margin ?? const EdgeInsets.all(4);
     return (contentWidth + compactPadding.horizontal + margin.horizontal)
         .ceilToDouble();
@@ -145,28 +135,29 @@ class CounterCard extends StatelessWidget {
 
   Widget _count(BuildContext context) {
     final target = goal;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final fits =
-            target == null ||
-            _countWidth(context, value, target) <= constraints.maxWidth;
-        // Keep one Flex/number element when the goal moves onto a new line.
-        // Scale down only if even a single number cannot fit this viewport.
-        return FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Flex(
-            direction: fits ? Axis.horizontal : Axis.vertical,
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: fits
-                ? CrossAxisAlignment.end
-                : CrossAxisAlignment.center,
-            children: [
-              RollingCounterDigits(value: value, style: valueStyle),
-              if (target != null) Text('/$target', style: _goalStyle),
-            ],
-          ),
-        );
-      },
+    final slotHeight = RollingCounterDigits.digitSize(
+      context,
+      valueStyle,
+    ).height;
+    return SizedBox(
+      height: slotHeight,
+      width: double.infinity,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.center,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            RollingCounterDigits(value: value, style: valueStyle),
+            if (target != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text('/$target', style: _goalStyle),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -181,7 +172,14 @@ class CounterCard extends StatelessWidget {
             children: [
               Icon(icon, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
-              Flexible(child: Text(title, style: titleStyle)),
+              Flexible(
+                child: Text(
+                  title,
+                  style: titleStyle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
           SizedBox(height: compact ? 8 : 12),
