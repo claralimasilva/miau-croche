@@ -49,36 +49,60 @@ class _RecipesScreenState extends State<RecipesScreen> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Text(
-          'Biblioteca de receitas',
-          style: TextStyle(
-            fontFamily: 'Quicksand',
-            fontSize: 23,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 5),
-        const Text('Guarde materiais, medidas e instruções das suas peças.'),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: widget.onAdd,
-          icon: const Icon(Icons.add),
-          label: const Text('Nova receita'),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Biblioteca de receitas',
+                style: TextStyle(
+                  fontFamily: 'Quicksand',
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.icon(
+              onPressed: widget.onAdd,
+              icon: const Icon(Icons.add),
+              label: const Text('Nova receita'),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
-        TextField(
-          decoration: const InputDecoration(
-            prefixIcon: Icon(Icons.search),
-            hintText: 'Pesquisar receitas e materiais',
-          ),
-          onChanged: (value) => setState(() => query = value),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: 'Pesquisar receitas e materiais',
+                ),
+                onChanged: (value) => setState(() => query = value),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton(
+              isSelected: favoritesOnly,
+              tooltip: favoritesOnly
+                  ? 'Mostrar todas as receitas'
+                  : 'Mostrar apenas favoritas',
+              style: IconButton.styleFrom(
+                backgroundColor: favoritesOnly
+                    ? Theme.of(context).colorScheme.primaryContainer
+                    : Theme.of(context).colorScheme.surfaceContainerHighest,
+                foregroundColor: favoritesOnly
+                    ? Theme.of(context).colorScheme.onPrimaryContainer
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              icon: Icon(
+                favoritesOnly ? Icons.favorite : Icons.favorite_border,
+              ),
+              onPressed: () => setState(() => favoritesOnly = !favoritesOnly),
+            ),
+          ],
         ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Mostrar apenas favoritas'),
-          value: favoritesOnly,
-          onChanged: (value) => setState(() => favoritesOnly = value),
-        ),
+        const SizedBox(height: 12),
         if (filtered.isEmpty)
           Card(
             child: Padding(
@@ -105,64 +129,118 @@ class _RecipesScreenState extends State<RecipesScreen> {
             ),
           )
         else
-          ...filtered.map(
-            (recipe) => Card(
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                leading: CircleAvatar(
-                  backgroundColor: Theme.of(
-                    context,
-                  ).colorScheme.primaryContainer,
-                  child: Icon(
-                    Icons.menu_book_outlined,
-                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+          ...filtered.map((recipe) {
+            final colors = Theme.of(context).colorScheme;
+            final steps = recipe.instructions.length;
+            return Card(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(22),
+                onTap: () => widget.onOpen(recipe),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: colors.primaryContainer,
+                        child: Icon(
+                          Icons.menu_book_outlined,
+                          color: colors.onPrimaryContainer,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              recipe.title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (recipe.yarn.isNotEmpty ||
+                                recipe.hook.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Wrap(
+                                spacing: 10,
+                                runSpacing: 2,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  if (recipe.yarn.isNotEmpty)
+                                    Text(
+                                      recipe.yarn,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: colors.onSurface,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  if (recipe.hook.isNotEmpty)
+                                    Text(
+                                      'Agulha ${recipe.hook}',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: colors.onSurfaceVariant,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                ],
+                              ),
+                            ],
+                            const SizedBox(height: 3),
+                            Text(
+                              '$steps ${steps == 1 ? 'etapa' : 'etapas'}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: recipe.isFavorite
+                            ? 'Remover dos favoritos'
+                            : 'Favoritar',
+                        icon: Icon(
+                          recipe.isFavorite
+                              ? Icons.favorite
+                              : Icons.favorite_border,
+                          color: colors.primary,
+                        ),
+                        onPressed: () => widget.onFavorite(recipe),
+                      ),
+                      PopupMenuButton<String>(
+                        tooltip: 'Mais opções',
+                        onSelected: (value) {
+                          if (value == 'edit') widget.onEdit(recipe);
+                          if (value == 'delete') widget.onDelete(recipe.id);
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'edit', child: Text('Editar')),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Text('Excluir'),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-                title: Text(
-                  recipe.title,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: Text(
-                  [
-                    if (recipe.yarn.isNotEmpty) recipe.yarn,
-                    if (recipe.hook.isNotEmpty) 'Agulha ${recipe.hook}',
-                    '${recipe.instructions.length} etapas',
-                  ].join(' • '),
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: recipe.isFavorite
-                          ? 'Remover dos favoritos'
-                          : 'Favoritar',
-                      icon: Icon(
-                        recipe.isFavorite
-                            ? Icons.favorite
-                            : Icons.favorite_border,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                      onPressed: () => widget.onFavorite(recipe),
-                    ),
-                    PopupMenuButton<String>(
-                      onSelected: (value) {
-                        if (value == 'edit') widget.onEdit(recipe);
-                        if (value == 'delete') widget.onDelete(recipe.id);
-                      },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(value: 'edit', child: Text('Editar')),
-                        PopupMenuItem(value: 'delete', child: Text('Excluir')),
-                      ],
-                    ),
-                  ],
-                ),
-                onTap: () => widget.onOpen(recipe),
               ),
-            ),
-          ),
+            );
+          }),
       ],
     );
   }

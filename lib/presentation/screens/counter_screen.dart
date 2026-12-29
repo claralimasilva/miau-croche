@@ -313,6 +313,32 @@ class CounterScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _confirmResetCounter(
+    BuildContext context,
+    CrochetCounter selected,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Zerar contador?'),
+        content: Text(
+          'Os pontos e as carreiras de "${selected.name}" serão zerados.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Zerar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) onReset();
+  }
+
   @override
   Widget build(BuildContext context) {
     final selected = counters.firstWhere(
@@ -329,6 +355,7 @@ class CounterScreen extends StatelessWidget {
     final rowProgress = selected.targetRows == null || selected.targetRows == 0
         ? null
         : (selected.rows / selected.targetRows!).clamp(0.0, 1.0).toDouble();
+    final hasGoalActions = onUpdateGoal != null || onResetMeasure != null;
 
     return ListView(
       padding: const EdgeInsets.all(20),
@@ -359,7 +386,7 @@ class CounterScreen extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         Row(
           children: [
             Expanded(
@@ -401,7 +428,7 @@ class CounterScreen extends StatelessWidget {
         ),
         if (project != null)
           Padding(
-            padding: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.only(top: 6),
             child: Wrap(
               spacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -423,26 +450,16 @@ class CounterScreen extends StatelessWidget {
               ],
             ),
           ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         LayoutBuilder(
           builder: (context, constraints) {
             const gap = 8.0;
             final halfWidth = (constraints.maxWidth - gap) / 2;
+            // Decide layout strictly from available width and text scale,
+            // never from current counter values or goals.
             final sideBySide =
-                halfWidth >=
-                    CounterCard.compactWidth(
-                      context,
-                      'Pontos',
-                      selected.stitches,
-                      stitchProgress == null ? null : selected.targetStitches,
-                    ) &&
-                halfWidth >=
-                    CounterCard.compactWidth(
-                      context,
-                      'Carreiras',
-                      selected.rows,
-                      rowProgress == null ? null : selected.targetRows,
-                    );
+                halfWidth >= CounterCard.compactWidth(context, 'Pontos') &&
+                halfWidth >= CounterCard.compactWidth(context, 'Carreiras');
             final stitches = Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -464,6 +481,10 @@ class CounterScreen extends StatelessWidget {
                   _GoalProgress(
                     label: 'Meta de pontos',
                     progress: stitchProgress,
+                    onOptions: hasGoalActions
+                        ? () => _goalOptions(context, selected, true)
+                        : null,
+                    optionsTooltip: 'Opções da meta de pontos',
                   ),
               ],
             );
@@ -488,10 +509,14 @@ class CounterScreen extends StatelessWidget {
                   _GoalProgress(
                     label: 'Meta de carreiras',
                     progress: rowProgress,
+                    onOptions: hasGoalActions
+                        ? () => _goalOptions(context, selected, false)
+                        : null,
+                    optionsTooltip: 'Opções da meta de carreiras',
                   ),
               ],
             );
-            // Preserve the digit states when a carry changes the layout.
+            // Preserve the digit states when layout changes on resize.
             return Flex(
               direction: sideBySide ? Axis.horizontal : Axis.vertical,
               crossAxisAlignment: sideBySide
@@ -505,7 +530,7 @@ class CounterScreen extends StatelessWidget {
                 ),
                 SizedBox(
                   width: sideBySide ? gap : 0,
-                  height: sideBySide ? 0 : 14,
+                  height: sideBySide ? 0 : 12,
                 ),
                 Flexible(
                   flex: sideBySide ? 1 : 0,
@@ -516,110 +541,130 @@ class CounterScreen extends StatelessWidget {
             );
           },
         ),
+        const SizedBox(height: 8),
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Cronômetro da sessão',
-                  style: TextStyle(
-                    fontFamily: 'Quicksand',
-                    fontWeight: FontWeight.w800,
-                    fontSize: 17,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Center(
-                  child: Text(
-                    timeLabel,
-                    style: const TextStyle(
-                      fontSize: 34,
-                      fontWeight: FontWeight.w800,
+                Row(
+                  children: [
+                    Icon(
+                      Icons.timer_outlined,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.primary,
                     ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Center(
-                  child: TextButton.icon(
-                    onPressed: () => _editMaximum(context),
-                    icon: const Icon(Icons.notifications_none_rounded),
-                    label: Text(
-                      maximumMinutes == null
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            maximumMinutes == null
+                                ? 'Cronômetro'
+                                : 'Cronômetro · máx. $maximumMinutes min',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            timeLabel,
+                            style: const TextStyle(
+                              fontFamily: 'Quicksand',
+                              fontSize: 28,
+                              fontWeight: FontWeight.w800,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => _editMaximum(context),
+                      tooltip: maximumMinutes == null
                           ? 'Definir tempo máximo'
                           : 'Tempo máximo · $maximumMinutes min',
+                      icon: Icon(
+                        maximumMinutes == null
+                            ? Icons.notifications_none_rounded
+                            : Icons.notifications_active_outlined,
+                      ),
                     ),
-                  ),
-                ),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: onToggleTimer,
-                    icon: Icon(
-                      isRunning
-                          ? Icons.pause_rounded
-                          : Icons.play_arrow_rounded,
-                    ),
-                    label: Text(
-                      isRunning
-                          ? 'Pausar'
-                          : hasActiveSession
-                          ? 'Retomar'
-                          : 'Iniciar',
-                    ),
-                  ),
-                ),
-                if (hasActiveSession) ...[
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: TextButton.icon(
-                      onPressed: onFinishTimer,
-                      icon: const Icon(Icons.stop_rounded),
-                      label: const Text('Encerrar sessão'),
-                    ),
-                  ),
-                  SizedBox(
-                    width: double.infinity,
-                    child: TextButton.icon(
-                      onPressed: () => _confirmResetTimer(context),
-                      icon: const Icon(Icons.restart_alt),
-                      label: const Text('Zerar cronômetro'),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton.icon(
-            onPressed: () async {
-              final confirmed = await showDialog<bool>(
-                context: context,
-                builder: (dialogContext) => AlertDialog(
-                  title: const Text('Zerar contador?'),
-                  content: Text(
-                    'Os pontos e as carreiras de "${selected.name}" serão zerados.',
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(dialogContext, false),
-                      child: const Text('Cancelar'),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(dialogContext, true),
-                      child: const Text('Zerar'),
+                    PopupMenuButton<String>(
+                      tooltip: 'Mais opções',
+                      onSelected: (value) {
+                        if (value == 'max_time') _editMaximum(context);
+                        if (value == 'reset_timer') {
+                          _confirmResetTimer(context);
+                        }
+                        if (value == 'reset_counter') {
+                          _confirmResetCounter(context, selected);
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        PopupMenuItem(
+                          value: 'max_time',
+                          child: Text(
+                            maximumMinutes == null
+                                ? 'Definir tempo máximo'
+                                : 'Tempo máximo · $maximumMinutes min',
+                          ),
+                        ),
+                        if (hasActiveSession)
+                          const PopupMenuItem(
+                            value: 'reset_timer',
+                            child: Text('Zerar cronômetro'),
+                          ),
+                        const PopupMenuItem(
+                          value: 'reset_counter',
+                          child: Text('Zerar pontos e carreiras'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              );
-              if (confirmed == true) onReset();
-            },
-            icon: const Icon(Icons.restart_alt),
-            label: const Text('Zerar pontos e carreiras'),
+                const SizedBox(height: 10),
+                if (!hasActiveSession)
+                  FilledButton.icon(
+                    onPressed: onToggleTimer,
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: const Text('Iniciar'),
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: isRunning
+                            ? FilledButton.tonalIcon(
+                                onPressed: onToggleTimer,
+                                icon: const Icon(Icons.pause_rounded),
+                                label: const Text('Pausar'),
+                              )
+                            : FilledButton.icon(
+                                onPressed: onToggleTimer,
+                                icon: const Icon(Icons.play_arrow_rounded),
+                                label: const Text('Retomar'),
+                              ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: onFinishTimer,
+                          icon: const Icon(Icons.stop_rounded),
+                          label: const Text('Encerrar'),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
           ),
         ),
       ],
@@ -628,23 +673,51 @@ class CounterScreen extends StatelessWidget {
 }
 
 class _GoalProgress extends StatelessWidget {
-  const _GoalProgress({required this.label, required this.progress});
+  const _GoalProgress({
+    required this.label,
+    required this.progress,
+    this.onOptions,
+    this.optionsTooltip,
+  });
+
   final String label;
   final double progress;
+  final VoidCallback? onOptions;
+  final String? optionsTooltip;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 8, right: 8, bottom: 8),
+    padding: const EdgeInsets.only(left: 8, right: 4, bottom: 6),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (onOptions != null)
+              IconButton(
+                onPressed: onOptions,
+                tooltip: optionsTooltip ?? 'Opções da meta',
+                icon: const Icon(Icons.more_horiz_rounded, size: 18),
+                visualDensity: VisualDensity.compact,
+              ),
+          ],
+        ),
         ClipRRect(
           borderRadius: BorderRadius.circular(20),
           child: LinearProgressIndicator(
             value: progress,
-            minHeight: 9,
+            minHeight: 8,
             backgroundColor: Theme.of(context).colorScheme.primaryContainer,
             color: Theme.of(context).colorScheme.primary,
           ),

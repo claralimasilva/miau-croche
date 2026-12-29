@@ -36,6 +36,7 @@ class HistoryScreen extends StatefulWidget {
 
 class _HistoryScreenState extends State<HistoryScreen> {
   String? _projectId;
+  int _section = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -47,6 +48,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         .length;
     final sessions = [...widget.sessions]
       ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+    final colors = Theme.of(context).colorScheme;
 
     return ListView(
       padding: const EdgeInsets.all(20),
@@ -55,241 +57,265 @@ class _HistoryScreenState extends State<HistoryScreen> {
           'Tempo e histórico',
           style: TextStyle(
             fontFamily: 'Quicksand',
-            fontSize: 23,
+            fontSize: 22,
             fontWeight: FontWeight.w800,
           ),
         ),
-        const SizedBox(height: 5),
-        const Text('Acompanhe o tempo dedicado a cada peça.'),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: _MetricCard(
-                label: 'Tempo registrado',
-                value: widget.formatDuration(widget.totalSeconds),
-                icon: Icons.timer_outlined,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _MetricCard(
-                label: 'Peças concluídas',
-                value: '$completed',
-                icon: Icons.check_circle_outline,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Sessão de trabalho',
-                  style: TextStyle(
-                    fontFamily: 'Quicksand',
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                if (active == null) ...[
-                  DropdownButtonFormField<String?>(
-                    initialValue:
-                        widget.projects.any(
-                          (project) => project.id == _projectId,
-                        )
-                        ? _projectId
-                        : null,
-                    decoration: const InputDecoration(labelText: 'Projeto'),
-                    items: [
-                      const DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text('Sem projeto'),
-                      ),
-                      ...widget.projects.map(
-                        (project) => DropdownMenuItem<String?>(
-                          value: project.id,
-                          child: Text(
-                            project.name,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ),
-                    ],
-                    onChanged: (value) => setState(() => _projectId = value),
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: () => widget.onStart(_projectId),
-                      icon: const Icon(Icons.play_arrow_rounded),
-                      label: const Text('Iniciar sessão'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: IntrinsicHeight(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _CompactMetric(
+                      label: 'Tempo registrado',
+                      value: widget.formatDuration(widget.totalSeconds),
+                      icon: Icons.timer_outlined,
                     ),
                   ),
-                ] else ...[
-                  Text(
-                    _projectName(active.projectId),
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.w700,
+                  const VerticalDivider(width: 20),
+                  Expanded(
+                    child: _CompactMetric(
+                      label: 'Peças concluídas',
+                      value: '$completed',
+                      icon: Icons.check_circle_outline,
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Center(
-                    child: Text(
-                      widget.formatDuration(elapsed),
-                      style: const TextStyle(
-                        fontSize: 36,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: active.isRunning
-                              ? widget.onPause
-                              : widget.onResume,
-                          icon: Icon(
-                            active.isRunning
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
-                          ),
-                          label: Text(active.isRunning ? 'Pausar' : 'Retomar'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: widget.onFinish,
-                          icon: const Icon(Icons.stop_rounded),
-                          label: const Text('Encerrar'),
-                        ),
-                      ),
-                    ],
                   ),
                 ],
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 18),
-        const Text(
-          'Tempo por projeto',
-          style: TextStyle(
-            fontFamily: 'Quicksand',
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 8),
-        if (widget.projects.isEmpty)
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'Cadastre projetos para comparar o tempo dedicado a cada peça.',
               ),
             ),
-          )
-        else
-          ...widget.projects.map((project) {
-            final seconds = widget.sessions
-                .where((session) => session.projectId == project.id)
-                .fold(
-                  0,
-                  (total, session) => total + session.elapsedSecondsAt(now),
-                );
-            final projectSessions = widget.sessions
-                .where((session) => session.projectId == project.id)
-                .length;
-            return Card(
-              child: ListTile(
-                title: Text(
-                  project.name,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: active == null
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      DropdownButtonFormField<String?>(
+                        initialValue:
+                            widget.projects.any(
+                              (project) => project.id == _projectId,
+                            )
+                            ? _projectId
+                            : null,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Projeto para nova sessão',
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('Sem projeto'),
+                          ),
+                          ...widget.projects.map(
+                            (project) => DropdownMenuItem<String?>(
+                              value: project.id,
+                              child: Text(
+                                project.name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                        onChanged: (value) =>
+                            setState(() => _projectId = value),
+                      ),
+                      const SizedBox(height: 10),
+                      FilledButton.icon(
+                        onPressed: () => widget.onStart(_projectId),
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: const Text('Iniciar sessão'),
+                      ),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            active.isRunning
+                                ? Icons.timer_rounded
+                                : Icons.pause_circle_outline_rounded,
+                            color: colors.primary,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _projectName(active.projectId),
+                              style: TextStyle(
+                                color: colors.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            widget.formatDuration(elapsed),
+                            style: const TextStyle(
+                              fontFamily: 'Quicksand',
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: active.isRunning
+                                ? FilledButton.tonalIcon(
+                                    onPressed: widget.onPause,
+                                    icon: const Icon(Icons.pause_rounded),
+                                    label: const Text('Pausar'),
+                                  )
+                                : FilledButton.icon(
+                                    onPressed: widget.onResume,
+                                    icon: const Icon(Icons.play_arrow_rounded),
+                                    label: const Text('Retomar'),
+                                  ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: widget.onFinish,
+                              icon: const Icon(Icons.stop_rounded),
+                              label: const Text('Encerrar'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        SegmentedButton<int>(
+          segments: const [
+            ButtonSegment<int>(
+              value: 0,
+              icon: Icon(Icons.history_rounded),
+              label: Text('Sessões'),
+            ),
+            ButtonSegment<int>(
+              value: 1,
+              icon: Icon(Icons.work_outline_rounded),
+              label: Text('Por projeto'),
+            ),
+          ],
+          selected: {_section},
+          onSelectionChanged: (selection) =>
+              setState(() => _section = selection.first),
+        ),
+        const SizedBox(height: 12),
+        if (_section == 1) ...[
+          if (widget.projects.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: Text(
+                  'Cadastre projetos para comparar o tempo dedicado a cada peça.',
                 ),
-                subtitle: Text('$projectSessions sessões • ${project.status}'),
-                trailing: Text(
-                  widget.formatDuration(seconds),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
               ),
-            );
-          }),
-        const SizedBox(height: 18),
-        const Text(
-          'Histórico de sessões',
-          style: TextStyle(
-            fontFamily: 'Quicksand',
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 8),
-        if (sessions.isEmpty)
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(22),
-              child: Center(
-                child: Text('As sessões concluídas aparecerão aqui.'),
-              ),
-            ),
-          )
-        else
-          ...sessions.map((session) {
-            final duration = session.elapsedSecondsAt(now);
-            final date = session.startedAt;
-            final dateLabel =
-                '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
-            final timeLabel =
-                '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
-            final status = session.endedAt != null
-                ? 'Encerrada'
-                : session.isRunning
-                ? 'Em andamento'
-                : 'Pausada';
-            return Card(
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: Theme.of(
-                    context,
-                  ).colorScheme.primaryContainer,
-                  child: Icon(
-                    session.isRunning ? Icons.timer : Icons.history,
-                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+            )
+          else
+            ...widget.projects.map((project) {
+              final seconds = widget.sessions
+                  .where((session) => session.projectId == project.id)
+                  .fold(
+                    0,
+                    (total, session) => total + session.elapsedSecondsAt(now),
+                  );
+              final projectSessions = widget.sessions
+                  .where((session) => session.projectId == project.id)
+                  .length;
+              return Card(
+                child: ListTile(
+                  title: Text(
+                    project.name,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(
+                    '$projectSessions sessões • ${project.status}',
+                  ),
+                  trailing: Text(
+                    widget.formatDuration(seconds),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
-                title: Text(
-                  _projectName(session.projectId),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: Text('$dateLabel às $timeLabel • $status'),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      widget.formatDuration(duration),
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    IconButton(
-                      tooltip: 'Excluir sessão',
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () => widget.onDelete(session.id),
-                    ),
-                  ],
+              );
+            }),
+        ] else ...[
+          if (sessions.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(22),
+                child: Center(
+                  child: Text('As sessões concluídas aparecerão aqui.'),
                 ),
               ),
-            );
-          }),
+            )
+          else
+            ...sessions.map((session) {
+              final duration = session.elapsedSecondsAt(now);
+              final date = session.startedAt;
+              final dateLabel =
+                  '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+              final timeLabel =
+                  '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+              final status = session.endedAt != null
+                  ? 'Encerrada'
+                  : session.isRunning
+                  ? 'Em andamento'
+                  : 'Pausada';
+              return Card(
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: colors.primaryContainer,
+                    child: Icon(
+                      session.isRunning ? Icons.timer : Icons.history,
+                      color: colors.onPrimaryContainer,
+                    ),
+                  ),
+                  title: Text(
+                    _projectName(session.projectId),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text('$dateLabel às $timeLabel • $status'),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        widget.formatDuration(duration),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Excluir sessão',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () => widget.onDelete(session.id),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+        ],
       ],
     );
   }
@@ -303,36 +329,53 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 }
 
-class _MetricCard extends StatelessWidget {
-  const _MetricCard({
+class _CompactMetric extends StatelessWidget {
+  const _CompactMetric({
     required this.label,
     required this.value,
     required this.icon,
   });
+
   final String label;
   final String value;
   final IconData icon;
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: const TextStyle(
-              fontFamily: 'Quicksand',
-              fontSize: 19,
-              fontWeight: FontWeight.w800,
-            ),
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Icon(icon, size: 20, color: colors.primary),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  value,
+                  style: const TextStyle(
+                    fontFamily: 'Quicksand',
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                  maxLines: 1,
+                ),
+              ),
+              Text(
+                label,
+                style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
           ),
-          Text(label, style: const TextStyle(fontSize: 12), maxLines: 2),
-        ],
-      ),
-    ),
-  );
+        ),
+      ],
+    );
+  }
 }

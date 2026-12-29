@@ -1,11 +1,13 @@
 // ignore_for_file: deprecated_member_use
 
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../data/backup_service.dart';
 import '../../data/automatic_cloud_backup.dart';
 import '../../data/cloud_merge.dart';
@@ -49,6 +51,8 @@ class _CloudPanelState extends State<CloudPanel> {
   final client = http.Client();
   late final cloud = MiauCloud(client);
   bool busy = false;
+  String busyLabel = '';
+  bool isError = false;
   int interval = 0;
   int? lastSync;
   Future<void> readOptions() async {
@@ -59,6 +63,7 @@ class _CloudPanelState extends State<CloudPanel> {
         interval = user == null ? 0 : cloudInterval(prefs, user);
         lastSync = user == null ? null : prefs.getInt(cloudLastKey(user));
         status = prefs.getString(cloudStatusKey) ?? '';
+        isError = false;
       });
     }
   }
@@ -75,7 +80,12 @@ class _CloudPanelState extends State<CloudPanel> {
       await cloud.readSession();
       await readOptions();
     } catch (_) {
-      if (mounted) setState(() => status = 'Não foi possível ler a sessão.');
+      if (mounted) {
+        setState(() {
+          status = 'Não foi possível ler a sessão.';
+          isError = true;
+        });
+      }
     }
   }
 
@@ -85,34 +95,52 @@ class _CloudPanelState extends State<CloudPanel> {
     super.dispose();
   }
 
-  Future<void> run(Future<void> Function() action) async {
+  Future<void> run(
+    Future<void> Function() action, {
+    String label = 'Processando...',
+  }) async {
     if (busy) return;
     if (cloudOperationBusy) {
-      setState(() => status = 'Backup em andamento. Tente novamente.');
+      setState(() {
+        status = 'Backup em andamento. Tente novamente.';
+        isError = true;
+      });
       return;
     }
     cloudOperationBusy = true;
     widget.onBusyChanged?.call(true);
     setState(() {
       busy = true;
+      busyLabel = label;
       status = '';
+      isError = false;
     });
     try {
       await cloud.readSession();
       await action();
     } on CloudFailure catch (e) {
-      if (mounted) setState(() => status = e.message);
+      if (mounted) {
+        setState(() {
+          status = e.message;
+          isError = true;
+        });
+      }
     } catch (_) {
       if (mounted) {
-        setState(
-          () => status =
-              'Não foi possível concluir. Confira a conexão e os dados.',
-        );
+        setState(() {
+          status = 'Não foi possível concluir. Confira a conexão e os dados.';
+          isError = true;
+        });
       }
     } finally {
       cloudOperationBusy = false;
       widget.onBusyChanged?.call(false);
-      if (mounted) setState(() => busy = false);
+      if (mounted) {
+        setState(() {
+          busy = false;
+          busyLabel = '';
+        });
+      }
     }
   }
 
@@ -441,114 +469,216 @@ class _CloudPanelState extends State<CloudPanel> {
     if (mounted) setState(() => status = 'Conta excluída.');
   }
 
-  @override
-  Widget build(BuildContext context) => Card(
-    child: ExpansionTile(
-      leading: const Icon(Icons.cloud_outlined),
-      title: const Text('Conta e backup'),
-      subtitle: Text(
-        cloud.userId == null
-            ? 'Opcional • use o app offline'
-            : 'Conta conectada • ${cloud.email ?? ''}',
-      ),
-      trailing: cloud.userId == null
-          ? null
-          : Icon(
-              Icons.check_circle_outline,
-              color: Theme.of(context).colorScheme.primary,
+  Widget _buildStatusFeedback(ColorScheme colors) {
+    if (busy) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        child: Row(
+          children: [
+            const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
             ),
-      children: [
-        if (busy) const LinearProgressIndicator(),
-        if (cloud.userId == null) ...[
-          ListTile(
-            title: const Text('Entrar'),
-            enabled: !busy,
-            onTap: () => run(() => login(false)),
-          ),
-          ListTile(
-            title: const Text('Criar conta'),
-            enabled: !busy,
-            onTap: () => run(() => login(true)),
-          ),
-          ListTile(
-            title: const Text('Confirmar e-mail ou reenviar código'),
-            enabled: !busy,
-            onTap: () => run(confirmExistingEmail),
-          ),
-        ] else ...[
-          ListTile(
-            title: const Text('Frequência do backup'),
-            subtitle: Text(
-              interval == 0 ? 'Somente manual' : 'A cada $interval dias',
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            enabled: !busy,
-            onTap: () => run(() async {
-              final chosen = await showDialog<int>(
-                context: context,
-                builder: (ctx) => SimpleDialog(
-                  title: const Text('Frequência do backup'),
-                  children: [
-                    for (final days in cloudIntervals)
-                      SimpleDialogOption(
-                        onPressed: () => Navigator.pop(ctx, days),
-                        child: Text(
-                          days == 0 ? 'Somente manual' : 'A cada $days dias',
-                        ),
-                      ),
-                  ],
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                busyLabel.isEmpty ? 'Processando...' : busyLabel,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: colors.primary,
                 ),
-              );
-              final user = cloud.userId;
-              if (chosen == null || user == null) return;
-              final prefs = await SharedPreferences.getInstance();
-              await prefs.setInt(cloudIntervalKey(user), chosen);
-              await prefs.remove(cloudAttemptKey(user));
-              if (mounted) setState(() => interval = chosen);
-            }),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Text(
-              interval == 0
-                  ? 'Sincronize quando desejar.'
-                  : 'O backup ocorre ao usar o app após o prazo, depois da primeira sincronização manual. Conflitos exigem confirmação.',
-            ),
-          ),
-          if (lastSync != null)
-            ListTile(
-              dense: true,
-              title: const Text('Última sincronização neste aparelho'),
-              subtitle: Text(
-                DateFormat(
-                  'dd/MM/yyyy HH:mm',
-                ).format(DateTime.fromMillisecondsSinceEpoch(lastSync!)),
               ),
             ),
-          ListTile(
-            title: const Text('Sincronizar e restaurar'),
-            enabled: !busy,
-            onTap: () => run(sync),
-          ),
-          ListTile(
-            title: const Text('Sair'),
-            enabled: !busy,
-            onTap: () => run(cloud.signOut),
-          ),
-          ListTile(
-            title: const Text('Excluir backup deste app'),
-            enabled: !busy,
-            onTap: () => run(removeBackup),
-          ),
-          ListTile(
-            title: const Text('Excluir Conta Miau'),
-            enabled: !busy,
-            onTap: () => run(removeAccount),
-          ),
+          ],
+        ),
+      );
+    }
+    if (status.isEmpty) return const SizedBox.shrink();
+    final bg = isError
+        ? colors.errorContainer
+        : colors.primaryContainer.withValues(alpha: 0.55);
+    final fg = isError ? colors.onErrorContainer : colors.onPrimaryContainer;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              isError
+                  ? Icons.error_outline_rounded
+                  : Icons.info_outline_rounded,
+              size: 18,
+              color: fg,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(status, style: TextStyle(fontSize: 13, color: fg)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      child: ExpansionTile(
+        leading: const Icon(Icons.cloud_outlined),
+        title: const Text('Conta e backup'),
+        subtitle: Text(
+          cloud.userId == null
+              ? 'Opcional • use o app offline'
+              : 'Conta conectada • ${cloud.email ?? ''}',
+        ),
+        trailing: cloud.userId == null
+            ? null
+            : Icon(Icons.check_circle_outline, color: colors.primary),
+        children: [
+          if (cloud.userId == null) ...[
+            _buildStatusFeedback(colors),
+            ListTile(
+              leading: const Icon(Icons.login_rounded),
+              title: const Text('Entrar'),
+              enabled: !busy,
+              onTap: () =>
+                  run(() => login(false), label: 'Entrando na Conta Miau...'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.person_add_outlined),
+              title: const Text('Criar conta'),
+              enabled: !busy,
+              onTap: () =>
+                  run(() => login(true), label: 'Criando Conta Miau...'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.mark_email_read_outlined),
+              title: const Text('Confirmar e-mail ou reenviar código'),
+              enabled: !busy,
+              onTap: () =>
+                  run(confirmExistingEmail, label: 'Confirmando e-mail...'),
+            ),
+          ] else ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: busy
+                      ? null
+                      : () => run(sync, label: 'Sincronizando dados...'),
+                  icon: const Icon(Icons.sync_rounded),
+                  label: const Text('Sincronizar e restaurar'),
+                ),
+              ),
+            ),
+            _buildStatusFeedback(colors),
+            if (lastSync != null)
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.schedule_outlined),
+                title: const Text('Última sincronização neste aparelho'),
+                subtitle: Text(
+                  DateFormat(
+                    'dd/MM/yyyy HH:mm',
+                  ).format(DateTime.fromMillisecondsSinceEpoch(lastSync!)),
+                ),
+              ),
+            ListTile(
+              leading: const Icon(Icons.autorenew_rounded),
+              title: const Text('Frequência do backup'),
+              subtitle: Text(
+                interval == 0 ? 'Somente manual' : 'A cada $interval dias',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              enabled: !busy,
+              onTap: () => run(() async {
+                final chosen = await showDialog<int>(
+                  context: context,
+                  builder: (ctx) => SimpleDialog(
+                    title: const Text('Frequência do backup'),
+                    children: [
+                      for (final days in cloudIntervals)
+                        SimpleDialogOption(
+                          onPressed: () => Navigator.pop(ctx, days),
+                          child: Text(
+                            days == 0 ? 'Somente manual' : 'A cada $days dias',
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+                final user = cloud.userId;
+                if (chosen == null || user == null) return;
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.setInt(cloudIntervalKey(user), chosen);
+                await prefs.remove(cloudAttemptKey(user));
+                if (mounted) setState(() => interval = chosen);
+              }, label: 'Salvando frequência...'),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Text(
+                interval == 0
+                    ? 'Sincronize quando desejar.'
+                    : 'O backup ocorre ao usar o app após o prazo, depois da primeira sincronização manual. Conflitos exigem confirmação.',
+                style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+              ),
+            ),
+            const Divider(height: 20, indent: 16, endIndent: 16),
+            ListTile(
+              leading: const Icon(Icons.logout_rounded),
+              title: const Text('Sair'),
+              enabled: !busy,
+              onTap: () => run(cloud.signOut, label: 'Saindo da conta...'),
+            ),
+            const Divider(height: 20, indent: 16, endIndent: 16),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Exclusão',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: colors.error,
+                  ),
+                ),
+              ),
+            ),
+            ListTile(
+              leading: Icon(Icons.cloud_off_outlined, color: colors.error),
+              title: Text(
+                'Excluir backup deste app',
+                style: TextStyle(color: colors.error),
+              ),
+              enabled: !busy,
+              onTap: () => run(removeBackup, label: 'Excluindo backup...'),
+            ),
+            ListTile(
+              leading: Icon(Icons.delete_forever_outlined, color: colors.error),
+              title: Text(
+                'Excluir Conta Miau',
+                style: TextStyle(color: colors.error),
+              ),
+              enabled: !busy,
+              onTap: () => run(removeAccount, label: 'Excluindo Conta Miau...'),
+            ),
+          ],
+          const SizedBox(height: 6),
         ],
-        if (status.isNotEmpty)
-          Padding(padding: const EdgeInsets.all(12), child: Text(status)),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
